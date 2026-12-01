@@ -5,7 +5,7 @@
 
 import { usePointedLayer, usePointLayer } from "@/components/dashboard/pointed-layer"
 import { InstanceFlag } from "@/components/brush/CountryFlag"
-import { DASHBOARD_TODAY_COLUMNS, DashboardTodayCells, DashboardTodayHeads } from "@/components/brush/TodayStats"
+import { DASHBOARD_TODAY_COLUMNS, DashboardTodayCells, DashboardTodayHeads, TodayLine, TodayTotals } from "@/components/brush/TodayStats"
 import { sortServerRows, useServerStatsSort } from "@/components/brush/useServerStatsSort"
 import { useTodayMetrics, useTodayTransfer } from "@/components/brush/useTodayTransfer"
 import { InstanceMarkIcon } from "@/components/instances/marks/InstanceMarkIcon"
@@ -187,10 +187,16 @@ export function InstanceList({ statsData, layerOf, days, dayUploaded }: Instance
   const sheet = statsData.find(d => d.instance.id === sheetId)
 
   if (desktop) {
-    return <InstanceTable statsData={statsData} layerOf={layerOf} days={days} dayUploaded={dayUploaded} />
+    return (
+      <>
+        <TodayTotals />
+        <InstanceTable statsData={statsData} layerOf={layerOf} days={days} dayUploaded={dayUploaded} />
+      </>
+    )
   }
   return (
     <>
+      <TodayTotals />
       <InstanceLines statsData={statsData} layerOf={layerOf} onOpen={setSheetId} />
       <Drawer open={sheet !== undefined} onOpenChange={isOpen => !isOpen && setSheetId(null)}>
         {sheet && <InstanceSheet d={sheet} layer={layerOf.get(sheet.instance.id) ?? OTHER_LAYER} day={days?.get(sheet.instance.id)} hasHistory={days !== undefined} onClose={() => setSheetId(null)} />}
@@ -203,6 +209,7 @@ function InstanceLines({ statsData, layerOf, onOpen }: { statsData: DashboardIns
   const { t } = useTranslation("dashboard")
   const [unit] = useSpeedUnits()
   const offlineText = useOfflineText()
+  const today = useTodayTransfer()
 
   return (
     <ul aria-label={t("instances.title")} className="border-t border-border/60">
@@ -227,6 +234,7 @@ function InstanceLines({ statsData, layerOf, onOpen }: { statsData: DashboardIns
                   <span className="flex items-center gap-3 text-xs text-muted-foreground tabular-nums">
                     <Speed value={up} unit={unit} direction="up" />
                     <Speed value={down} unit={unit} direction="down" />
+                    <TodayLine today={today} instanceId={d.instance.id} />
                   </span>
                 ) : (
                   <span className={cn("block truncate text-xs", health === "offline" ? "text-destructive" : "animate-pulse text-muted-foreground")}>

@@ -32,6 +32,28 @@ export interface NavItem {
   isActive?: (pathname: string, search: Record<string, unknown> | undefined) => boolean
 }
 
+/** vertex-qui: the brush module's pages, for the sidebar and the phone menu. */
+export const BRUSH_NAV_ITEMS: NavItem[] = [
+  {
+    id: "brush",
+    titleKey: "brush:nav",
+    href: "/brush",
+    icon: Gauge,
+  },
+  {
+    id: "sites",
+    titleKey: "brush:sitesNav",
+    href: "/sites",
+    icon: Globe,
+  },
+  {
+    id: "flows",
+    titleKey: "brush:flowsNav",
+    href: "/flows",
+    icon: Earth,
+  },
+]
+
 /** The pages of the app, in the order of the sidebar. */
 export const NAV_ITEMS: NavItem[] = [
   {
@@ -83,25 +105,7 @@ export const NAV_ITEMS: NavItem[] = [
     href: "/rss",
     icon: Rss,
   },
-  // vertex-qui: the brush module's pages
-  {
-    id: "brush",
-    titleKey: "brush:nav",
-    href: "/brush",
-    icon: Gauge,
-  },
-  {
-    id: "sites",
-    titleKey: "brush:sitesNav",
-    href: "/sites",
-    icon: Globe,
-  },
-  {
-    id: "flows",
-    titleKey: "brush:flowsNav",
-    href: "/flows",
-    icon: Earth,
-  },
+  ...BRUSH_NAV_ITEMS,
   {
     id: "settings",
     titleKey: "nav.settings",

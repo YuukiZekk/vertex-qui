@@ -5,6 +5,7 @@
 
 import { openCommandPalette } from "@/components/command-palette/open"
 import { InstanceMarkIcon } from "@/components/instances/marks/InstanceMarkIcon"
+import { BRUSH_NAV_ITEMS } from "@/components/layout/navigation"
 import { UnifiedScopeDropdownSection } from "@/components/layout/UnifiedScopeDropdownSection"
 import { SystemNoticeMenuItems } from "@/components/layout/SystemNoticeMenuItems"
 import { openSupport } from "@/components/support/open"
@@ -551,6 +552,14 @@ export function MobileFooterNav() {
                     {t("nav.rss")}
                   </Link>
                 </DropdownMenuItem>
+                {BRUSH_NAV_ITEMS.map(item => (
+                  <DropdownMenuItem key={item.id} asChild>
+                    <Link to={item.href} className="flex items-center gap-2">
+                      <item.icon className="h-4 w-4" />
+                      {t(item.titleKey)}
+                    </Link>
+                  </DropdownMenuItem>
+                ))}
 
                 <DropdownMenuSeparator />
 

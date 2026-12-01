@@ -9,13 +9,44 @@ import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { bytesPerSecondToMBs } from "./units"
 import type { ServerSort, ServerSortKey } from "./useServerStatsSort"
-import type { TodayTransfer } from "./useTodayTransfer"
+import { useTodayTransfer, type TodayTransfer } from "./useTodayTransfer"
 
 // These pieces add today's transfer to the columns of qui's dashboard instance list.
 
 function useSpeed() {
   const { t } = useTranslation("brush")
   return (bytes: number | null) => bytes === null ? "-" : t("today.mbs", { value: bytesPerSecondToMBs(bytes) })
+}
+
+// TodayTotals is the day's transfer and the upload speed over every instance, above the list.
+export function TodayTotals() {
+  const { t } = useTranslation("brush")
+  const speed = useSpeed()
+  const today = useTodayTransfer()
+  if (!today) return null
+  const figures = [
+    [t("today.todayUploaded"), formatBytes(today.totals.uploaded)],
+    [t("today.todayDownloaded"), formatBytes(today.totals.downloaded)],
+    [t("today.uploadSpeedShort"), speed(today.totals.uploadSpeed)],
+  ]
+  return (
+    <dl className="flex flex-wrap items-baseline gap-x-5 gap-y-1 border-t border-border/60 px-4 py-2 text-sm">
+      {figures.map(([label, value]) => (
+        <div key={label} className="flex items-baseline gap-1.5 whitespace-nowrap">
+          <dt className="text-xs text-muted-foreground">{label}</dt>
+          <dd className="font-semibold tabular-nums">{value}</dd>
+        </div>
+      ))}
+    </dl>
+  )
+}
+
+// TodayLine is one instance's uploaded bytes today, for the phone list.
+export function TodayLine({ today, instanceId }: { today: TodayTransfer, instanceId: number }) {
+  const { t } = useTranslation("brush")
+  const row = today?.rows.get(instanceId)
+  if (!row) return null
+  return <span className="ml-auto truncate">{t("today.todayUploaded")} {formatBytes(row.uploaded)}</span>
 }
 
 // SortHead is a centred, sortable column head with the up-down icons the tracker
