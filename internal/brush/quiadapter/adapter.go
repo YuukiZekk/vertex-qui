@@ -8,6 +8,7 @@ package quiadapter
 import (
 	"context"
 	"strconv"
+	"time"
 
 	qbt "github.com/autobrr/go-qbittorrent"
 
@@ -45,10 +46,15 @@ func (a *Adapter) Instances(ctx context.Context) ([]Instance, error) {
 	return out, nil
 }
 
-// Torrents reads qui's cached torrent list; the cache syncs with qBittorrent when it is
+// torrentsFresh is how old the cached torrent list may be.
+const torrentsFresh = 2 * time.Second
+
+// Torrents counts helper torrents too: they take disk space and can share files.
+// It reads qui's cached torrent list; the cache syncs with qBittorrent when it is
 // more than 2 seconds old, so polling here does not add qBittorrent requests beyond that.
 func (a *Adapter) Torrents(ctx context.Context, instanceID int) ([]qbt.Torrent, error) {
-	refs, err := a.sync.GetAllTorrentRefs(ctx, instanceID)
+	refs, err := a.sync.GetTorrentRefsWithin(ctx, instanceID,
+		qbittorrent.TorrentRefFilter{WithHelperTorrents: true}, torrentsFresh)
 	if err != nil {
 		return nil, err
 	}
@@ -159,6 +165,19 @@ func (n *Notifier) Alert(ctx context.Context, instanceID int, title, message str
 		return
 	}
 	n.service.Notify(ctx, notifications.Event{Type: notifications.EventBrushAlert, Title: title, Message: message, InstanceID: instanceID})
+}
+
+// WantsReport says whether any notification target receives the daily report.
+func (n *Notifier) WantsReport(ctx context.Context) bool {
+	return n != nil && n.service != nil && n.service.Listens(ctx, notifications.EventBrushReport)
+}
+
+// Report sends the daily report, as the brush_daily_report event.
+func (n *Notifier) Report(ctx context.Context, title, message string) {
+	if n == nil || n.service == nil {
+		return
+	}
+	n.service.Notify(ctx, notifications.Event{Type: notifications.EventBrushReport, Title: title, Message: message})
 }
 
 // WithFilesystem lets the adapter read disk sizes through qui's filesystem

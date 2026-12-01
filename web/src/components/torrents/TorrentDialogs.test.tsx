@@ -4,9 +4,10 @@
  */
 
 import { RenameTorrentFileDialog, SetCategoryDialog, TagEditorDialog } from "@/components/torrents/TorrentDialogs"
+import { TooltipProvider } from "@/components/ui/tooltip"
 import { makeFilters } from "@/test/mockFilters"
 import { makeTorrent } from "@/test/mockTorrent"
-import { cleanup, render, screen, waitFor } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
@@ -46,16 +47,12 @@ describe("RenameTorrentFileDialog", () => {
     await waitFor(() => expect(input.selectionEnd).toBe(name.lastIndexOf(".")))
     expect(input.selectionStart).toBe(0)
     expect(input.value.slice(input.selectionEnd!)).toBe(".mkv")
-    // backward direction keeps the caret at the start, so engines that scroll
-    // the caret into view show the start of the name, not the dot boundary
     expect(input.selectionDirection).toBe("backward")
   })
 
   it("scrolls the input back to the start so the unselected extension is not hidden off-screen (#2107)", async () => {
     const name = "Movie.Name.2023.UHD.BluRay.2160p.DTS-HD.MA.5.1.HEVC.REMUX-GROUP.mkv"
     const input = renderDialog(`folder/${name}`)
-    // jsdom does no layout, so emulate the scroll a real browser performs when
-    // it brings the selection end of an overflowing value into view.
     let scrollLeft = 500
     Object.defineProperty(input, "scrollLeft", {
       configurable: true,
@@ -74,9 +71,6 @@ describe("RenameTorrentFileDialog", () => {
 })
 
 describe("TagEditorDialog", () => {
-  // The torrent list rebuilds the request on each stream update. The same
-  // selection in new arrays must not restart the tag read, or a read slower
-  // than the updates never ends.
   it("reads the tags of a Select all selection one time while the request contents stay the same", () => {
     const onOpenChange = () => {}
     const props = (filters = makeFilters()) => ({
@@ -95,8 +89,6 @@ describe("TagEditorDialog", () => {
     rerender(<TagEditorDialog {...props(makeFilters({ status: ["paused"] }))} />)
     expect(api.getTorrentField).toHaveBeenCalledTimes(2)
   })
-  // A live sort reorders the loaded rows. Their tags do not decide the tags of
-  // a selection past the loaded rows, so the reorder must not restart the read.
   it("keeps the Select all tag read when the loaded rows change order", () => {
     api.getTorrentField.mockClear()
     const onOpenChange = () => {}
@@ -121,13 +113,13 @@ describe("SetCategoryDialog", () => {
         hashCount={1}
         onConfirm={onConfirm}
         initialCategory={initialCategory}
-      />
+      />,
+      { wrapper: TooltipProvider }
     )
     return { input: document.getElementById("newCategory") as HTMLInputElement, onConfirm }
   }
-  const row = (name: string) => screen.getByTitle(name)
+  const row = (name: string) => screen.getByRole("button", { name })
 
-  // regression: #2512
   it("keeps a typed name that extends an existing category", async () => {
     const { input, onConfirm } = renderCategoryDialog()
     await userEvent.type(input, "anime")
@@ -145,7 +137,6 @@ describe("SetCategoryDialog", () => {
     expect(onConfirm).toHaveBeenCalledWith("anime.x")
   })
 
-  // regression: #2512
   it("selects a clicked row and empties the typed name", async () => {
     const { input, onConfirm } = renderCategoryDialog()
     await userEvent.type(input, "new")
@@ -158,6 +149,35 @@ describe("SetCategoryDialog", () => {
     await userEvent.click(row("anime"))
     await userEvent.click(screen.getByText("dialogs.setCategory.setCategory"))
     expect(onConfirm).toHaveBeenCalledWith("anime")
+  })
+
+  it("shows the full path of a subcategory on a tap, and the tap still selects it", () => {
+    const touchWindow = window as Window & { ontouchstart?: unknown }
+    touchWindow.ontouchstart = null
+    try {
+      render(
+        <SetCategoryDialog
+          open
+          onOpenChange={() => {}}
+          availableCategories={{ "A/shared": { name: "A/shared", savePath: "" }, "B/shared": { name: "B/shared", savePath: "" } }}
+          hashCount={1}
+          onConfirm={vi.fn()}
+          useSubcategories
+        />,
+        { wrapper: TooltipProvider }
+      )
+      const first = screen.getAllByRole("button", { name: "shared" })[0]
+
+      fireEvent.pointerDown(first, { pointerType: "touch" })
+      fireEvent.pointerUp(first, { pointerType: "touch" })
+      fireEvent.click(first)
+
+      expect(screen.getByRole("tooltip").textContent).toContain("A/shared")
+      expect(first.classList.contains("bg-accent")).toBe(true)
+    } finally {
+      vi.unstubAllGlobals()
+      delete touchWindow.ontouchstart
+    }
   })
 
   it("prefills a listed category on its row and an unlisted one in the field", () => {

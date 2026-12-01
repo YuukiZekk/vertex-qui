@@ -191,8 +191,6 @@
       "siteWithNotAsked": "{{counts}}, {{notAsked}} não consultados ({{reasons}})",
       "reasonCount": "{{count}} {{reason}}",
       "reasons": {
-        "disabled": "desativado",
-        "noApiKey": "sem chave de API",
         "cooldown": "pesquisado recentemente",
         "sourceSite": "do site",
         "alreadySeeded": "já semeado",
@@ -485,7 +483,6 @@
       "failed": "Falha ao identificar torrents de cross-seed"
     },
     "search": {
-      "noMatches": "Nenhuma correspondência de cross-seed encontrada",
       "noIndexers": "Configure pelo menos um indexador Torznab para procurar por cross-seeds",
       "completedOnly": "Apenas torrents completos podem passar por cross-seed",
       "selectTracker": "Selecione pelo menos um tracker para executar uma pesquisa personalizada",

@@ -38,7 +38,7 @@ func (sw *SwitchableWriter) Write(p []byte) (n int, err error) {
 
 	n, err = target.w.Write(p)
 	if err != nil {
-		return n, err //nolint:wrapcheck // io.Writer interface compliance
+		return n, err
 	}
 
 	if sw.hub != nil {
@@ -69,8 +69,6 @@ func (sw *SwitchableWriter) captureLine(p []byte) {
 	}
 }
 
-// Swap atomically replaces the underlying writer and returns the old closer (if any).
-// The caller is responsible for closing the returned closer after the swap.
 func (sw *SwitchableWriter) Swap(newWriter io.Writer, newCloser io.Closer) io.Closer {
 	old := sw.target.Swap(&writerWithCloser{w: newWriter, closer: newCloser})
 	if old != nil {

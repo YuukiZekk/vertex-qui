@@ -7,5 +7,8 @@ import { Brush } from "@/pages/Brush"
 import { createFileRoute } from "@tanstack/react-router"
 
 export const Route = createFileRoute("/_authenticated/brush")({
+  staticData: {
+    title: { titleKey: "nav", titleNs: "brush" },
+  },
   component: Brush,
 })

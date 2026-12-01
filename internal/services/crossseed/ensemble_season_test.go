@@ -40,13 +40,13 @@ func TestEnsembleSeasonPseudoHash(t *testing.T) {
 
 	rejected := []string{
 		"",
-		"abcdef1234567890",      // real torrent hash
-		"season:",               // no title, no season
-		"season::s01",           // empty title
-		"season:show title",     // no season suffix
-		"season:show title:sxx", // non-numeric season
-		"season:show title:s-1", // negative season
-		"pack:show title:s01",   // wrong prefix
+		"abcdef1234567890",
+		"season:",
+		"season::s01",
+		"season:show title",
+		"season:show title:sxx",
+		"season:show title:s-1",
+		"pack:show title:s01",
 	}
 	for _, hash := range rejected {
 		_, ok := parseEnsembleSeasonPseudoHash(hash)
@@ -73,7 +73,7 @@ func TestBuildEnsembleSeasonCandidates(t *testing.T) {
 	tests := []struct {
 		name       string
 		torrents   []qbt.Torrent
-		packSource []qbt.Torrent // defaults to torrents when nil
+		packSource []qbt.Torrent
 		wantHashes []string
 		wantNames  []string
 	}{
@@ -110,7 +110,6 @@ func TestBuildEnsembleSeasonCandidates(t *testing.T) {
 				{Hash: "partial", Name: "Show.Title.S01E03.1080p.WEB.H264-GRP", Progress: 0.5},
 			},
 		},
-		// regression: #3707
 		{
 			name: "moving episode does not count toward the group",
 			torrents: []qbt.Torrent{
@@ -120,8 +119,6 @@ func TestBuildEnsembleSeasonCandidates(t *testing.T) {
 			},
 		},
 		{
-			// The two-parter must not suppress the group as a seeded pack, and it
-			// must count episodes 1 and 2, or the group stays below the floor.
 			name: "a seeded two-parter does not suppress and counts each episode it names",
 			torrents: []qbt.Torrent{
 				episode("Show.Title.S01E01E02.1080p.WEB.H264-GRP"),
@@ -221,8 +218,6 @@ func TestBuildEnsembleSeasonCandidates(t *testing.T) {
 	}
 }
 
-// newEnsembleSearchState builds a Service + running search-run state backed by
-// a migrated SQLite store, mirroring the refreshSearchQueue test harness.
 func newEnsembleSearchState(t *testing.T, dbName string, torrents []qbt.Torrent, ensemble bool) (*Service, *searchRunState, int) {
 	t.Helper()
 	ctx := context.Background()
@@ -379,8 +374,6 @@ func TestProcessEnsembleSeasonCandidate_NoIndexers(t *testing.T) {
 	require.Equal(t, "no eligible indexers", state.run.Results[len(state.run.Results)-1].Message)
 }
 
-// A failed ensemble search reached no indexer, so it must not count as a
-// Torznab source that keeps a Gazelle-denied run from failing.
 func TestProcessEnsembleSeasonCandidate_FailedSearchIsNotTorznabSearch(t *testing.T) {
 	t.Parallel()
 	service, state, _ := newEnsembleSearchState(t, "crossseed-ensemble-torznab-searched", nil, true)
@@ -391,9 +384,6 @@ func TestProcessEnsembleSeasonCandidate_FailedSearchIsNotTorznabSearch(t *testin
 	require.False(t, state.torznabSearched)
 }
 
-// The search for a season group asks each indexer for the name, the season, and
-// the full category list. With these indexers, the category trim of the normal
-// search leaves only 5000, so a trim here changes the list of the first indexer.
 func TestProcessEnsembleSeasonCandidate_WireRequest(t *testing.T) {
 	t.Parallel()
 	var mu sync.Mutex
@@ -415,7 +405,6 @@ func TestProcessEnsembleSeasonCandidate_WireRequest(t *testing.T) {
 			ID: id, Name: fmt.Sprintf("TV Indexer %d", id), Enabled: true, BaseURL: tracker.URL, Backend: models.TorznabBackendNative, TimeoutSeconds: 5,
 			Capabilities: []string{"search", "tv-search", "tv-search-q", "tv-search-season"},
 		}
-		// An indexer with no stored categories keeps the list that it gets.
 		if id > 1 {
 			indexer.Categories = []models.TorznabIndexerCategory{{IndexerID: id, CategoryID: 5000, CategoryName: "TV"}}
 		}
@@ -427,8 +416,8 @@ func TestProcessEnsembleSeasonCandidate_WireRequest(t *testing.T) {
 	state.resolvedTorznabIndexerIDs = []int{1, 2, 3, 4}
 
 	torrent := &qbt.Torrent{
-		Hash:     ensembleSeasonPseudoHash(ensembleGroupKey{normalizedTitle: "azure compass", season: 2}),
-		Name:     "Azure Compass S02",
+		Hash:     ensembleSeasonPseudoHash(ensembleGroupKey{normalizedTitle: "azure and compass ii", season: 2}),
+		Name:     "Azure and Compass II S02",
 		Progress: 1.0,
 	}
 	_, err := service.processEnsembleSeasonCandidate(t.Context(), state, torrent, time.Now().UTC())
@@ -436,18 +425,17 @@ func TestProcessEnsembleSeasonCandidate_WireRequest(t *testing.T) {
 
 	mu.Lock()
 	defer mu.Unlock()
-	require.Len(t, params, 4, "one search pass reaches each indexer once")
-	categoryLists := make([]string, 0, len(params))
+	queries := make(map[string]int)
 	for _, p := range params {
-		require.Equal(t, "Azure Compass", p.Get("q"))
+		queries[p.Get("q")]++
 		require.Equal(t, "2", p.Get("season"))
 		require.Empty(t, p.Get("ep"))
-		categoryLists = append(categoryLists, p.Get("cat"))
+		require.Empty(t, p.Get("year"))
+		require.Equal(t, "5000", p.Get("cat"))
 	}
-	require.Contains(t, categoryLists, "5000,5010,5020,5030,5040,5045,5070,5080")
+	require.Equal(t, map[string]int{"Azure and Compass II": 4, "Azure & Compass II": 4}, queries)
 }
 
-// packSearchResult builds a torznab search result for a season pack candidate.
 func packSearchResult(title, guid string) jackett.SearchResult {
 	return jackett.SearchResult{
 		Indexer:     "Example",
@@ -459,7 +447,6 @@ func packSearchResult(title, guid string) jackett.SearchResult {
 	}
 }
 
-// existingHashSyncManager reports one infohash as already present in the client.
 type existingHashSyncManager struct {
 	*episodeSyncManager
 	existing string
@@ -534,9 +521,6 @@ func TestApplyEnsembleSearchResults(t *testing.T) {
 			wantFailed:    1,
 		},
 		{
-			// Gachiakuta case: the same pack carries a distinct GUID per
-			// indexer; duplicates must not consume cap slots and starve
-			// later variants.
 			name: "duplicate names across indexers share one cap slot",
 			key:  key,
 			results: []jackett.SearchResult{
@@ -631,9 +615,6 @@ func TestApplyEnsembleSearchResults(t *testing.T) {
 func TestCanonicalReleaseNameKey(t *testing.T) {
 	t.Parallel()
 
-	// Cooldowns are recorded under the torrent's internal (dotted) name but
-	// checked against feed/indexer titles, which restyle separators between
-	// AND inside tokens (field case: BeyondHD's "DDP 5.1" vs "DDP5.1").
 	require.Equal(t,
 		canonicalReleaseNameKey("Stranger.Things.S05.2160p.NF.WEB-DL.DDP5.1.Atmos.H.265-Draken02"),
 		canonicalReleaseNameKey("Stranger Things S05 2160p NF WEB-DL DDP 5.1 Atmos H.265-Draken02"))
@@ -643,17 +624,11 @@ func TestCanonicalReleaseNameKey(t *testing.T) {
 	require.NotEqual(t,
 		canonicalReleaseNameKey("Show.Title.S01.1080p.WEB.H264-GRP"),
 		canonicalReleaseNameKey("Show.Title.S01.1080p.WEB.H264-OTHER"))
-	// Documented tradeoff, not a bug: the mapping is many-to-one, so names
-	// differing only in token boundaries collide. Accepted because real
-	// variants differ by tokens and a collision costs one cooldown window.
 	require.Equal(t, canonicalReleaseNameKey("ab-c"), canonicalReleaseNameKey("a-bc"))
 	require.Equal(t, "packfail:showtitles011080pwebh264grp", seasonPackFailKey("Show.Title.S01.1080p.WEB.H264-GRP"))
 
-	// Names with no ASCII alphanumerics must not all collapse onto one key.
 	require.NotEqual(t, canonicalReleaseNameKey("進撃の巨人"), canonicalReleaseNameKey("鬼滅の刃"))
 
-	// Punctuation-only names carry no identity: no key, no cooldown
-	// bookkeeping, so "!!!" can never suppress "???".
 	require.Empty(t, seasonPackFailKey("!!!"))
 	require.Empty(t, seasonPackFailKey("???"))
 }
@@ -680,9 +655,6 @@ func TestIsSeasonRangePack(t *testing.T) {
 	}
 }
 
-// TestApplyEnsembleSearchResults_PackFailCooldown covers the ensemble side of
-// the failed-diversion cooldown: a cooling release name is skipped before its
-// .torrent download and does not consume a cap slot; an expired stamp retries.
 func TestApplyEnsembleSearchResults_PackFailCooldown(t *testing.T) {
 	t.Parallel()
 
@@ -695,14 +667,11 @@ func TestApplyEnsembleSearchResults_PackFailCooldown(t *testing.T) {
 		wantDownloads []string
 	}{
 		{
-			// Cooled name skipped pre-download; the three fresh variants all
-			// get cap slots, proving the skip does not consume one.
 			name:          "cooling name is skipped without consuming a cap slot",
 			stampAge:      time.Hour,
 			wantDownloads: []string{"fresh-a", "fresh-b", "fresh-c"},
 		},
 		{
-			// All four names admissible again; the cap trims to three.
 			name:          "expired stamp retries the name",
 			stampAge:      13 * time.Hour,
 			wantDownloads: []string{"cooled", "fresh-a", "fresh-b"},

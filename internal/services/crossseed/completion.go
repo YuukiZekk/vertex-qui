@@ -79,9 +79,8 @@ func (s *Service) getCompletionMaxAttempts() int {
 	return maxCompletionCheckingAttempts
 }
 
-// HandleTorrentCompletion evaluates completed torrents for cross-seed opportunities.
 func (s *Service) HandleTorrentCompletion(ctx context.Context, instanceID int, torrent qbt.Torrent) {
-	if s == nil || instanceID <= 0 || s.isHelper(instanceID, torrent.Hash) {
+	if s == nil || instanceID <= 0 {
 		return
 	}
 	s.partialPool.wake(partialPoolWake{instanceID: instanceID, hash: partialPoolCanonicalTorrentKey(&torrent)})
@@ -92,7 +91,6 @@ func (s *Service) HandleTorrentCompletion(ctx context.Context, instanceID int, t
 		ctx = context.WithoutCancel(ctx)
 	}
 
-	// Load per-instance completion settings
 	if s.completionStore == nil {
 		log.Error().
 			Int("instanceID", instanceID).
@@ -112,7 +110,6 @@ func (s *Service) HandleTorrentCompletion(ctx context.Context, instanceID int, t
 	}
 
 	if !completionSettings.Enabled {
-		logCompletionSkip(instanceID, &torrent, "[CROSSSEED-COMPLETION] Completion search disabled for this instance")
 		return
 	}
 
@@ -140,7 +137,6 @@ func (s *Service) HandleTorrentCompletion(ctx context.Context, instanceID int, t
 			return
 		}
 		if !completionSettings.Enabled {
-			logCompletionSkip(instanceID, &torrent, "[CROSSSEED-COMPLETION] Completion search disabled during delay")
 			return
 		}
 		if s.shouldSkipCompletionTorrent(instanceID, &torrent, completionSettings) {
@@ -173,7 +169,6 @@ func (s *Service) HandleTorrentCompletion(ctx context.Context, instanceID int, t
 			Msg("[CROSSSEED-COMPLETION] Failed to reload completion torrent")
 		return
 	}
-	// An errored torrent goes on to the refusal in content analysis.
 	switch s.sourceGate().check(readyTorrent, sourceFilter{}) {
 	case sourceMovingOrChecking:
 		logCompletionSkip(instanceID, readyTorrent, "[CROSSSEED-COMPLETION] Torrent resumed checking before completion search")
@@ -194,14 +189,12 @@ func (s *Service) HandleTorrentCompletion(ctx context.Context, instanceID int, t
 		return
 	}
 	if !completionSettings.Enabled {
-		logCompletionSkip(instanceID, readyTorrent, "[CROSSSEED-COMPLETION] Completion search disabled for this instance")
 		return
 	}
 	if s.shouldSkipCompletionTorrent(instanceID, readyTorrent, completionSettings) {
 		return
 	}
 
-	// Load global automation settings for cross-seed configuration (indexers, tags, etc.)
 	settings, err := s.GetAutomationSettings(ctx)
 	if err != nil {
 		log.Warn().
@@ -232,7 +225,6 @@ func (s *Service) shouldSkipCompletionTorrent(instanceID int, torrent *qbt.Torre
 	}
 
 	if torrent.CompletionOn <= 0 || torrent.Hash == "" {
-		// Safety check – the qbittorrent completion hook should only fire for completed torrents.
 		return true
 	}
 
@@ -769,7 +761,7 @@ func (s *Service) executeCompletionSearch(ctx context.Context, instanceID int, t
 	}, scope, gazelleClients)
 	if searchResp != nil {
 		logCompletionGazelleLookups(instanceID, torrent, searchResp.GazelleLookups)
-		s.stampCompletionSearchHistory(ctx, instanceID, torrent.Hash, startedAt, searchResp)
+		s.stampCompletionSearchHistory(ctx, instanceID, torrent.Hash, startedAt, searchResp, scope.gazelleKeyMissing)
 	}
 	if err != nil {
 		if errors.Is(err, context.DeadlineExceeded) {
@@ -800,7 +792,6 @@ func (s *Service) executeCompletionSearch(ctx context.Context, instanceID int, t
 	}
 
 	defaults := defaultsFor(triggerCompletion, settings)
-	// Pass completion source filters to ensure CrossSeed respects them when finding candidates
 	if completionSettings != nil {
 		defaults.sourceFilter = completionSourceFilter(completionSettings)
 	}
@@ -875,8 +866,6 @@ func (s *Service) executeCompletionSearch(ctx context.Context, instanceID int, t
 	return nil
 }
 
-// logCompletionGazelleLookups writes one line for each RED/OPS site: Info for a
-// match, Warn for a failure, and Debug for the rest.
 func logCompletionGazelleLookups(instanceID int, torrent *qbt.Torrent, lookups []GazelleLookup) {
 	for _, l := range lookups {
 		var event *zerolog.Event
@@ -901,8 +890,6 @@ func logCompletionGazelleLookups(instanceID int, torrent *qbt.Torrent, lookups [
 	}
 }
 
-// logCompletionSearchSummary emits every outcome count and promotes runs with
-// at least one addition from debug to info level.
 func logCompletionSearchSummary(instanceID int, torrent *qbt.Torrent, added, failed, skipped int) {
 	event := log.Debug()
 	message := "[CROSSSEED-COMPLETION] Completion search executed with no additions"
@@ -924,13 +911,9 @@ func hasCrossSeedTag(rawTags string) bool {
 	return slices.Contains(splitTags(rawTags), "cross-seed")
 }
 
-// stampCompletionSearchHistory marks the Torznab indexers that answered every
-// pass of a completion search, and the RED/OPS lookups that need no retry, as
-// the Library Scan does. A failed or rate-limited indexer stays unmarked, so
-// the next scheduled run asks it again.
-func (s *Service) stampCompletionSearchHistory(ctx context.Context, instanceID int, hash string, searchedAt time.Time, resp *TorrentSearchResponse) {
+func (s *Service) stampCompletionSearchHistory(ctx context.Context, instanceID int, hash string, searchedAt time.Time, resp *TorrentSearchResponse, gazelleKeyMissing bool) {
 	if s.automationStore == nil || ctx.Err() != nil {
 		return
 	}
-	s.stampTorrentSearchHistory(ctx, instanceID, hash, searchedAt, resp.CoveredIndexerIDs, resp.GazelleLookups)
+	s.stampTorrentSearchHistory(ctx, instanceID, hash, searchedAt, resp.CoveredIndexerIDs, resp.GazelleLookups, gazelleKeyMissing)
 }

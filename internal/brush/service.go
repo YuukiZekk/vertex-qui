@@ -111,6 +111,7 @@ func (s *Service) Start(ctx context.Context) error {
 	go s.runSampler(ctx)
 	go s.runTransferSampler(ctx)
 	go s.runReaper(ctx)
+	go s.runReporter(ctx)
 	go s.runFlowSampler(ctx)
 	return nil
 }

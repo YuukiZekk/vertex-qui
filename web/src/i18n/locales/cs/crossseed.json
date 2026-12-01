@@ -196,8 +196,6 @@
       "siteWithNotAsked": "{{counts}}, nedotázáno {{notAsked}} ({{reasons}})",
       "reasonCount": "{{count}} {{reason}}",
       "reasons": {
-        "disabled": "vypnuto",
-        "noApiKey": "chybí klíč API",
         "cooldown": "nedávno prohledán",
         "sourceSite": "z tohoto webu",
         "alreadySeeded": "už seedováno",
@@ -495,7 +493,6 @@
       "failed": "Selhala identifikace křížově sdílených torrentů"
     },
     "search": {
-      "noMatches": "Žádné křížově sdílené shody nebyly nalezeny",
       "noIndexers": "Konfigurujte alespoň jeden Torznab indexer pro hledání křížových sdílení",
       "completedOnly": "Křížová sdílení mohou být pouze u dokončených torrentů",
       "selectTracker": "Vyberte alespoň jeden tracker pro spuštění vlastního hledání",

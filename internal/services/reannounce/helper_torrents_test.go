@@ -66,7 +66,9 @@ func TestReannounceSkipsHelperTorrents(t *testing.T) {
 			newService := func() (*Service, int, *[]string) {
 				svc, instanceID, _ := newScanTestService(t, "2.11.4", torrents)
 				svc.now = func() time.Time { return now }
-				svc.SetHelperTorrents(fakeHelpers{instanceID: instanceID, hashes: tc.helpers})
+				helpers := fakeHelpers{instanceID: instanceID, hashes: tc.helpers}
+				svc.syncManager.SetHelperTorrents(helpers)
+				svc.SetHelperTorrents(helpers)
 				svc.settingsCache = NewSettingsCache(nil)
 				svc.settingsCache.Replace(&models.InstanceReannounceSettings{InstanceID: instanceID, Enabled: true, MonitorAll: true})
 				var jobs []string
@@ -78,8 +80,6 @@ func TestReannounceSkipsHelperTorrents(t *testing.T) {
 			svc.scanInstance(t.Context(), instanceID, svc.getSettings(t.Context(), instanceID))
 			require.ElementsMatch(t, tc.want, *jobs, "scan")
 
-			// RequestReannounce reads through lookupTorrents. It passes upper-case
-			// hashes, which the snapshot does not find, so the test calls the read.
 			svc, instanceID, _ = newService()
 			requested := slices.Collect(maps.Keys(svc.lookupTorrents(t.Context(), instanceID, []string{helper, own})))
 			require.ElementsMatch(t, tc.want, requested, "request")

@@ -32,7 +32,11 @@
     "rssEnabled": "RSS cross-seed abilitato",
     "scanRunning": "Scansione in esecuzione",
     "collapseToIcons": "Riduci a icone",
-    "expandSidebar": "Espandi barra laterale"
+    "expandSidebar": "Espandi barra laterale",
+    "hideSidebar": "Nascondi barra laterale",
+    "showSidebar": "Mostra barra laterale",
+    "keepOpen": "Mantieni aperta la barra laterale",
+    "menu": "Menu"
   },
   "problemReports": {
     "reportProblem": "Segnala un problema",
@@ -102,7 +106,28 @@
     },
     "privacy": {
       "anonymous": "Anonimo: nessun nome, nessun account. brrbin non conserva alcun indirizzo IP.",
+      "signedIn": "I maintainer vedono il tuo nome {{provider}} ({{name}}) e possono contattarti.",
       "link": "Informativa sulla privacy"
+    },
+    "sender": {
+      "label": "Invia come",
+      "anonymous": "Anonimo",
+      "providers": {
+        "github": "GitHub",
+        "discord": "Discord"
+      },
+      "signInWith": "Accedi con {{provider}}",
+      "signOut": "Esci",
+      "waiting": "In attesa di {{provider}}",
+      "errors": {
+        "discordNotMember": "Il tuo account Discord non è nel server Discord di autobrr. Unisciti al server e accedi di nuovo, accedi con GitHub oppure invia in modo anonimo.",
+        "refused": "Accesso rifiutato: {{reason}}",
+        "expired": "Accesso scaduto. Accedi di nuovo.",
+        "popupBlocked": "Il tuo browser ha bloccato la finestra di accesso. Consenti i pop-up per qui, poi accedi di nuovo.",
+        "unavailable": "brrbin non può farti accedere in questo momento. Riprova più tardi.",
+        "startFailed": "Impossibile avviare l'accesso: {{message}}",
+        "signOutFailed": "Impossibile uscire: {{message}}"
+      }
     },
     "newerRelease": "Stai usando {{running}}. È disponibile <release>{{newer}}</release>.",
     "send": "Invia",
@@ -132,7 +157,8 @@
         "issue": "Diventata issue #{{number}}",
         "issueClosed": "Issue #{{number}} chiusa",
         "closed": "Chiusa: {{reason}}",
-        "closedNoReason": "Chiusa"
+        "closedNoReason": "Chiusa",
+        "notSent": "Non inviato"
       },
       "delete": "Elimina segnalazione",
       "deleteUnavailable": "brrbin non può eliminare segnalazioni in questo momento. Riprova più tardi.",
@@ -145,7 +171,6 @@
     "currentInstance": "Istanza attuale: {{name}}. Clicca per cambiare istanza.",
     "connected": "Connesso",
     "disconnected": "Disconnesso",
-    "noActiveInstances": "Nessuna istanza attiva",
     "showFilters": "Mostra filtri",
     "hideFilters": "Nascondi filtri",
     "addTorrent": "Aggiungi torrent",
@@ -217,7 +242,6 @@
     "settings": "Impostazioni",
     "qbittorrentClients": "Client qBittorrent",
     "instances": "Istanze",
-    "noActiveInstances": "Nessuna istanza attiva",
     "loading": "Caricamento...",
     "noActiveClients": "Nessun client attivo",
     "updateAvailable": "Aggiornamento disponibile",
@@ -547,6 +571,7 @@
     "retry": "Riprova",
     "edit": "Modifica",
     "moreActions": "Altre azioni",
-    "enabled": "Abilitato"
+    "enabled": "Abilitato",
+    "clearSelection": "Annulla selezione"
   }
 }

@@ -191,8 +191,6 @@
       "siteWithNotAsked": "{{counts}}, {{notAsked}} no consultats ({{reasons}})",
       "reasonCount": "{{count}} {{reason}}",
       "reasons": {
-        "disabled": "desactivat",
-        "noApiKey": "sense clau API",
         "cooldown": "cercat fa poc",
         "sourceSite": "del lloc",
         "alreadySeeded": "ja compartit",
@@ -485,7 +483,6 @@
       "failed": "No s'han pogut identificar els torrents amb cross-seed"
     },
     "search": {
-      "noMatches": "No s'ha trobat cap coincidència de cross-seed",
       "noIndexers": "Configura com a mínim un indexador de Torznab per cercar cross-seed",
       "completedOnly": "Només es pot fer cross-seed dels torrents completats",
       "selectTracker": "Selecciona com a mínim un tracker per fer una cerca personalitzada",

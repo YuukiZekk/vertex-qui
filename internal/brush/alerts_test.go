@@ -11,7 +11,17 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-type fakeNotifier struct{ titles []string }
+type fakeNotifier struct {
+	titles  []string
+	wants   bool
+	reports []string
+}
+
+func (f *fakeNotifier) WantsReport(context.Context) bool { return f.wants }
+
+func (f *fakeNotifier) Report(_ context.Context, title, message string) {
+	f.reports = append(f.reports, title+"\n"+message)
+}
 
 func (f *fakeNotifier) Alert(_ context.Context, _ int, title, _ string) {
 	f.titles = append(f.titles, title)

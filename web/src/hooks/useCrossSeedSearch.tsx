@@ -3,13 +3,14 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { useCallback, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
-import { CrossSeedDialog } from "@/components/torrents/CrossSeedDialog"
+import { CrossSeedDialog, type CrossSeedApplySummary } from "@/components/torrents/CrossSeedDialog"
 import { useCrossSeedInstanceOf } from "@/hooks/useCrossSeedInstanceOf"
+import { useIsPhone } from "@/hooks/useMediaQuery"
 import { api } from "@/lib/api"
 import type {
   CrossSeedApplyResponse,
@@ -61,19 +62,17 @@ export function useCrossSeedSearch(instanceId: number) {
   const [crossSeedTagName, setCrossSeedTagName] = useState("cross-seed")
   const [crossSeedStartPaused, setCrossSeedStartPaused] = useState(true)
   const [crossSeedSubmitting, setCrossSeedSubmitting] = useState(false)
-  const [crossSeedApplyResult, setCrossSeedApplyResult] = useState<CrossSeedApplyResponse | null>(null)
+  const [crossSeedApplyOutcomes, setCrossSeedApplyOutcomes] = useState<Map<string, CrossSeedApplyResponse["results"][number]>>(() => new Map())
+  const [crossSeedApplySummary, setCrossSeedApplySummary] = useState<CrossSeedApplySummary | null>(null)
   const [crossSeedIndexerMode, setCrossSeedIndexerMode] = useState<"all" | "custom">("all")
   const [crossSeedIndexerSelection, setCrossSeedIndexerSelection] = useState<number[]>([])
   const [crossSeedHasSearched, setCrossSeedHasSearched] = useState(false)
   const [crossSeedRefreshCooldownUntil, setCrossSeedRefreshCooldownUntil] = useState(0)
-  // The plan of the analysis. It stays after a search, so a site that one search left out stays selectable.
+  const isPhone = useIsPhone()
   const [gazellePlan, setGazellePlan] = useState<CrossSeedGazelleLookup[] | undefined>(undefined)
-  // The scope pick of the last search. The outcomes describe that pick only.
   const [searchedPick, setSearchedPick] = useState<string | null>(null)
   const currentPick = `${crossSeedIndexerMode}:${[...crossSeedIndexerSelection].sort((a, b) => a - b).join(",")}`
-  // Each opening and each close of the dialog changes the number. A late answer for an earlier opening is ignored.
   const openingRef = useRef(0)
-  // A search answer holds the source torrent too, so a failed analysis no longer matters after a search starts.
   const searchStartedRef = useRef(false)
 
   const { data: crossSeedSettings } = useQuery({
@@ -83,7 +82,6 @@ export function useCrossSeedSearch(instanceId: number) {
   })
 
   const gazelleLookups = crossSeedSearchResponse?.gazelleLookups
-  // The Torznab indexers of a RED/OPS site with a key, which the search asks through its API.
   const replacedIndexerIds = useMemo(
     () => new Set((gazellePlan ?? []).flatMap(entry => entry.replacedIndexerIds ?? [])),
     [gazellePlan]
@@ -141,6 +139,24 @@ export function useCrossSeedSearch(instanceId: number) {
     [crossSeedSearchResponse?.sourceTorrent?.excludedIndexers]
   )
 
+  const alreadySeededIndexers = useMemo(
+    () => searchableIndexers
+      .filter(indexer => excludedIndexerIds.includes(indexer.id))
+      .map(indexer => ({ id: indexer.id, name: indexer.name })),
+    [excludedIndexerIds, searchableIndexers]
+  )
+
+  const unsupportedIndexers = useMemo(() => {
+    const available = crossSeedSearchResponse?.sourceTorrent?.availableIndexers
+    if (!available || available.length === 0) {
+      return []
+    }
+    const supported = new Set(available)
+    return searchableIndexers
+      .filter(indexer => !supported.has(indexer.id) && !excludedIndexerIds.includes(indexer.id))
+      .map(indexer => ({ id: indexer.id, name: indexer.name }))
+  }, [crossSeedSearchResponse?.sourceTorrent?.availableIndexers, excludedIndexerIds, searchableIndexers])
+
   const getCrossSeedResultKey = useCallback(
     (result: CrossSeedTorrentSearchResponse["results"][number], index: number) =>
       result.guid || result.downloadUrl || `${result.indexer}-${index}`,
@@ -159,7 +175,8 @@ export function useCrossSeedSearch(instanceId: number) {
     setCrossSeedTagName("cross-seed")
     setCrossSeedStartPaused(true)
     setCrossSeedSubmitting(false)
-    setCrossSeedApplyResult(null)
+    setCrossSeedApplyOutcomes(new Map())
+    setCrossSeedApplySummary(null)
     setCrossSeedIndexerMode("all")
     setCrossSeedIndexerSelection([])
     setCrossSeedHasSearched(false)
@@ -168,27 +185,17 @@ export function useCrossSeedSearch(instanceId: number) {
   }, [])
 
   const toggleCrossSeedIndexer = useCallback((indexerId: number) => {
-    setCrossSeedIndexerSelection(prev => {
-      if (prev.includes(indexerId)) {
-        return prev.filter(id => id !== indexerId)
-      }
-      return [...prev, indexerId]
-    })
-  }, [])
+    const all = [...crossSeedIndexerOptions.map(option => option.id), ...selectableGazelleIds]
+    const current = crossSeedIndexerMode === "all" ? all : crossSeedIndexerSelection
+    const next = current.includes(indexerId) ? current.filter(id => id !== indexerId) : [...current, indexerId]
+    const pickedAll = all.every(id => next.includes(id))
+    setCrossSeedIndexerMode(pickedAll ? "all" : "custom")
+    setCrossSeedIndexerSelection(pickedAll ? [] : next)
+  }, [crossSeedIndexerMode, crossSeedIndexerOptions, crossSeedIndexerSelection, selectableGazelleIds])
 
-  const selectAllCrossSeedIndexers = useCallback(() => {
-    setCrossSeedIndexerSelection([...crossSeedIndexerOptions.map(option => option.id), ...selectableGazelleIds])
-  }, [crossSeedIndexerOptions, selectableGazelleIds])
-
-  const clearCrossSeedIndexerSelection = useCallback(() => {
+  const setAllCrossSeedIndexers = useCallback((picked: boolean) => {
+    setCrossSeedIndexerMode(picked ? "all" : "custom")
     setCrossSeedIndexerSelection([])
-  }, [])
-
-  const handleCrossSeedIndexerModeChange = useCallback((mode: "all" | "custom") => {
-    setCrossSeedIndexerMode(mode)
-    if (mode === "all") {
-      setCrossSeedIndexerSelection([])
-    }
   }, [])
 
   const runCrossSeedSearch = useCallback(
@@ -198,7 +205,6 @@ export function useCrossSeedSearch(instanceId: number) {
       }
 
       let resolvedIndexerIds: number[] | null | undefined
-      // A custom selection holds the RED/OPS entries by their pseudo indexer IDs.
       let gazelleSites: string[] | undefined
       if (indexerOverride !== undefined) {
         resolvedIndexerIds = indexerOverride
@@ -217,8 +223,9 @@ export function useCrossSeedSearch(instanceId: number) {
 
       setCrossSeedSearchLoading(true)
       setCrossSeedSearchError(null)
-      setCrossSeedSearchResponse(null)
-      setCrossSeedApplyResult(null)
+      setCrossSeedSearchResponse(prev => prev && { sourceTorrent: prev.sourceTorrent, results: [] })
+      setCrossSeedApplyOutcomes(new Map())
+      setCrossSeedApplySummary(null)
       setCrossSeedHasSearched(true)
       setSearchedPick(currentPick)
       searchStartedRef.current = true
@@ -242,12 +249,6 @@ export function useCrossSeedSearch(instanceId: number) {
             defaultSelection.add(getCrossSeedResultKey(result, index))
           })
           setCrossSeedSelectedKeys(defaultSelection)
-
-          // The dialog shows the failed RED/OPS entry or the Torznab failure note instead.
-          const gazelleFailed = response.gazelleLookups?.some(lookup => lookup.status === "failed") ?? false
-          if (response.results.length === 0 && !gazelleFailed && !response.torznabFailed) {
-            toast.info(t("hooks.search.noMatches"))
-          }
         })
         .catch((error: unknown) => {
           if (opening !== openingRef.current) {
@@ -266,9 +267,6 @@ export function useCrossSeedSearch(instanceId: number) {
           }
 
           setCrossSeedSearchError(message)
-          toast.error(message, {
-            duration: message.includes("rate limit") || message.includes("cooldown") ? 10000 : 5000,
-          })
         })
         .finally(() => {
           if (opening === openingRef.current) {
@@ -289,6 +287,12 @@ export function useCrossSeedSearch(instanceId: number) {
     ]
   )
 
+  useEffect(() => {
+    if (crossSeedRefreshCooldownUntil === 0) return
+    const id = window.setTimeout(() => setCrossSeedRefreshCooldownUntil(0), Math.max(0, crossSeedRefreshCooldownUntil - Date.now()))
+    return () => window.clearTimeout(id)
+  }, [crossSeedRefreshCooldownUntil])
+
   const handleCrossSeedForceRefresh = useCallback(() => {
     if (!crossSeedTorrent) {
       return
@@ -297,7 +301,6 @@ export function useCrossSeedSearch(instanceId: number) {
     runCrossSeedSearch(crossSeedTorrent, undefined, { bypassCache: true })
   }, [crossSeedTorrent, runCrossSeedSearch])
 
-  // Before the dialog opens there is no plan. With RED/OPS on, the dialog says which site lacks a key.
   const canCrossSeedSearch = sortedEnabledIndexers.length > 0 || Boolean(crossSeedSettings?.gazelleEnabled)
 
   const loadAnalysis = useCallback(
@@ -308,7 +311,6 @@ export function useCrossSeedSearch(instanceId: number) {
           if (opening !== openingRef.current) {
             return
           }
-          // A search that answered first already holds the source torrent.
           setCrossSeedSearchResponse(prev => prev ?? { sourceTorrent: torrentInfo, results: [] })
           setGazellePlan(torrentInfo.gazellePlan)
         })
@@ -323,9 +325,6 @@ export function useCrossSeedSearch(instanceId: number) {
           }
 
           setCrossSeedSearchError(message)
-          toast.error(message, {
-            duration: message.includes("rate limit") ? 10000 : 5000,
-          })
         })
     },
     [instanceId, t]
@@ -446,9 +445,11 @@ export function useCrossSeedSearch(instanceId: number) {
     }
 
     const selections: CrossSeedTorrentSearchSelection[] = []
+    const selectionKeys: string[] = []
     crossSeedSearchResponse.results.forEach((result, index) => {
       const key = getCrossSeedResultKey(result, index)
       if (crossSeedSelectedKeys.has(key)) {
+        selectionKeys.push(key)
         selections.push({
           indexerId: result.indexerId,
           indexer: result.indexer,
@@ -464,9 +465,9 @@ export function useCrossSeedSearch(instanceId: number) {
       return
     }
 
+    const opening = openingRef.current
     try {
       setCrossSeedSubmitting(true)
-      setCrossSeedApplyResult(null)
 
       const response = await api.applyCrossSeedSearchResults(instanceId, crossSeedTorrent.hash, {
         selections,
@@ -476,7 +477,17 @@ export function useCrossSeedSearch(instanceId: number) {
         findIndividualEpisodes: crossSeedSettings?.findIndividualEpisodes ?? false,
       })
 
-      setCrossSeedApplyResult(response)
+      if (opening === openingRef.current) {
+        const sentKeys = new Set(selectionKeys)
+        setCrossSeedApplyOutcomes(prev => {
+          const next = new Map(prev)
+          response.results.forEach((result, index) => {
+            if (selectionKeys[index]) next.set(selectionKeys[index], result)
+          })
+          return next
+        })
+        setCrossSeedSelectedKeys(prev => new Set([...prev].filter(key => !sentKeys.has(key))))
+      }
 
       let addedCount = 0
       let failedCount = 0
@@ -504,30 +515,34 @@ export function useCrossSeedSearch(instanceId: number) {
         }
       }
 
-      // Build toast message based on results
       const hasAdded = addedCount > 0
       const hasFailed = failedCount > 0
       const hasCompleted = completedWithoutDetails > 0
-
+      let summary: CrossSeedApplySummary
       if (hasAdded && !hasFailed) {
-        toast.success(
-          hasCompleted ? t("hooks.search.applySuccessWithCompleted", { count: addedCount, completed: completedWithoutDetails }) : t("hooks.search.applySuccess", { count: addedCount })
-        )
+        summary = {
+          level: "success",
+          message: hasCompleted ? t("hooks.search.applySuccessWithCompleted", { count: addedCount, completed: completedWithoutDetails }) : t("hooks.search.applySuccess", { count: addedCount }),
+        }
       } else if (hasAdded && hasFailed) {
         const completedPart = hasCompleted ? t("hooks.search.applyCompletedPart", { count: completedWithoutDetails }) : ""
-        toast.warning(t("hooks.search.applyPartial", { added: addedCount, failed: failedCount, completedPart }))
+        summary = { level: "warning", message: t("hooks.search.applyPartial", { added: addedCount, failed: failedCount, completedPart }) }
       } else if (hasFailed) {
         const completedPrefix = hasCompleted ? t("hooks.search.applyCompletedPrefix", { count: completedWithoutDetails }) : ""
-        toast.error(t("hooks.search.applyFailed", { completedPrefix, failed: failedCount }))
+        summary = { level: "error", message: t("hooks.search.applyFailed", { completedPrefix, failed: failedCount }) }
       } else if (hasCompleted) {
-        toast.success(t("hooks.search.applyCompletedUnavailable"))
+        summary = { level: "success", message: t("hooks.search.applyCompletedUnavailable") }
       } else if (existsCount > 0 && skippedCount === 0) {
-        toast.info(t("hooks.search.applyAlreadyInClient"))
+        summary = { level: "info", message: t("hooks.search.applyAlreadyInClient") }
       } else {
-        toast.info(t("hooks.search.applyNoChanges"))
+        summary = { level: "info", message: t("hooks.search.applyNoChanges") }
+      }
+      if (isPhone) {
+        if (opening === openingRef.current) setCrossSeedApplySummary(summary)
+      } else {
+        toast[summary.level](summary.message)
       }
 
-      // A routed add lands on the Cross-seed instance, so refresh its list too.
       const refreshIds = new Set([instanceId])
       for (const result of response.results) {
         for (const ir of result.instanceResults ?? []) {
@@ -540,13 +555,14 @@ export function useCrossSeedSearch(instanceId: number) {
       }
     } catch (error) {
       const message = error instanceof Error ? error.message : t("hooks.search.addFailed")
-      toast.error(message)
+      toast.error(message, { position: isPhone ? "top-center" : undefined })
     } finally {
       setCrossSeedSubmitting(false)
     }
   }, [
     crossSeedSearchResponse,
     crossSeedSelectedKeys,
+    isPhone,
     crossSeedStartPaused,
     crossSeedTagName,
     crossSeedTorrent,
@@ -561,9 +577,7 @@ export function useCrossSeedSearch(instanceId: number) {
   const crossSeedResults = useMemo(() => crossSeedSearchResponse?.results ?? [], [crossSeedSearchResponse?.results])
   const crossSeedSourceTorrent = crossSeedSearchResponse?.sourceTorrent
   const crossSeedSelectionCount = crossSeedSelectedKeys.size
-  const crossSeedRefreshRemaining = Math.max(0, crossSeedRefreshCooldownUntil - Date.now())
-  const crossSeedRefreshLabel = crossSeedRefreshRemaining > 0 ? t("hooks.search.refreshReadyIn", { seconds: Math.ceil(crossSeedRefreshRemaining / 1000) }) : undefined
-  const canForceCrossSeedRefresh = !!crossSeedTorrent && !crossSeedSearchLoading && crossSeedRefreshRemaining <= 0
+  const canForceCrossSeedRefresh = !!crossSeedTorrent && !crossSeedSearchLoading && crossSeedRefreshCooldownUntil === 0
 
   const crossSeedDialog = (
     <CrossSeedDialog
@@ -577,15 +591,17 @@ export function useCrossSeedSearch(instanceId: number) {
       isLoading={crossSeedSearchLoading}
       isSubmitting={crossSeedSubmitting}
       error={crossSeedSearchError}
-      applyResult={crossSeedApplyResult}
+      applyOutcomes={crossSeedApplyOutcomes}
+      applySummary={crossSeedApplySummary}
       indexerOptions={crossSeedIndexerOptions}
       indexerMode={crossSeedIndexerMode}
       selectedIndexerIds={crossSeedIndexerSelection}
       indexerNameMap={crossSeedIndexerNameMap}
-      onIndexerModeChange={handleCrossSeedIndexerModeChange}
+      alreadySeededIndexers={alreadySeededIndexers}
+      unsupportedIndexers={unsupportedIndexers}
       onToggleIndexer={toggleCrossSeedIndexer}
-      onSelectAllIndexers={selectAllCrossSeedIndexers}
-      onClearIndexerSelection={clearCrossSeedIndexerSelection}
+      onSetAllIndexers={setAllCrossSeedIndexers}
+      outcomesStale={searchedPick !== currentPick}
       onScopeSearch={handleCrossSeedScopeSearch}
       getResultKey={getCrossSeedResultKey}
       onToggleSelection={toggleCrossSeedSelection}
@@ -605,13 +621,14 @@ export function useCrossSeedSearch(instanceId: number) {
       partial={crossSeedSearchResponse?.partial ?? false}
       queryDegraded={crossSeedSearchResponse?.queryDegraded}
       gazelleEntries={gazelleLookups && searchedPick === currentPick ? gazelleLookups : gazellePlan ?? []}
+      gazelleKeysMissing={Boolean(crossSeedSettings?.gazelleEnabled) && gazellePlan?.length === 0}
       gazelleLookups={gazelleLookups}
       selectableGazelleIds={selectableGazelleIds}
       torznabFailed={crossSeedSearchResponse?.torznabFailed ?? false}
       decisionTrace={crossSeedSearchResponse?.decisionTrace}
       onForceRefresh={canForceCrossSeedRefresh ? handleCrossSeedForceRefresh : undefined}
       canForceRefresh={canForceCrossSeedRefresh}
-      refreshCooldownLabel={crossSeedRefreshLabel}
+      refreshCooldownUntil={crossSeedRefreshCooldownUntil}
       crossSeedInstanceName={crossSeedInstance?.name}
     />
   )

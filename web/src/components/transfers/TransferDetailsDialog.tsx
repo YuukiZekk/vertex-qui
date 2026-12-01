@@ -8,6 +8,8 @@ import { Facts, type Fact } from "@/components/kit/Facts"
 import { Badge } from "@/components/ui/badge"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import { TruncatedText } from "@/components/ui/truncated-text"
 import { SIDEWAYS_PHONE_QUERY, useIsMobile, useMediaQuery } from "@/hooks/useMediaQuery"
 import { formatDateOnly, formatISOTimestamp, formatRelativeTime, formatTimeOnly } from "@/lib/dateTimeUtils"
 import { transfersApi, type TransferDetail, type TransferMember, type TransferState, type TransferStep } from "@/lib/transfers-api"
@@ -27,7 +29,6 @@ const tabs = ["overview", "torrents", "steps", "log"] as const
 type DetailsTab = (typeof tabs)[number]
 
 interface TransferDetailsDialogProps {
-  /** The Transfer to show, or null while the dialog is closed. */
   transferId: number | null
   onClose: () => void
 }
@@ -40,7 +41,6 @@ export function TransferDetailsDialog({ transferId, onClose }: TransferDetailsDi
   const sideways = useMediaQuery(SIDEWAYS_PHONE_QUERY)
   const phone = mobile || sideways
 
-  // The Transfer stays while the dialog fades out, and each opening starts on Overview.
   const [shown, setShown] = useState<{ id: number | null; open: boolean; tab: DetailsTab }>({ id: transferId, open: transferId !== null, tab: "overview" })
   if (transferId !== null && (!shown.open || transferId !== shown.id)) setShown({ id: transferId, open: true, tab: "overview" })
   if (transferId === null && shown.open) setShown({ ...shown, open: false })
@@ -63,15 +63,11 @@ export function TransferDetailsDialog({ transferId, onClose }: TransferDetailsDi
 
   return (
     <Dialog open={transferId !== null} onOpenChange={open => !open && onClose()}>
-      {/*
-        A fixed height, so that the dialog keeps its size while it loads and from tab to tab. The top stays in place, as
-        in the Add torrent dialog.
-      */}
       <DialogContent className="flex h-[min(38rem,90dvh)] w-full max-w-[95vw] flex-col gap-0 p-0 !top-[5dvh] !translate-y-0 sm:!top-[7.5dvh] sm:h-[min(32rem,85dvh)] sm:max-w-2xl lg:max-w-4xl">
         <DialogHeader className="space-y-0 border-b px-6 pt-5 pb-4 pr-12 text-left max-md:px-4 max-md:pr-12">
           <DialogTitle>{t(data?.kind === "export" ? "details.exportTitle" : "details.title")}</DialogTitle>
-          <DialogDescription className="line-clamp-2 [overflow-wrap:anywhere]" title={data ? display.name(data) : undefined}>
-            {data ? display.name(data) : t("details.loading")}
+          <DialogDescription className="[overflow-wrap:anywhere]">
+            <TruncatedText wrap className="line-clamp-2">{data ? display.name(data) : t("details.loading")}</TruncatedText>
           </DialogDescription>
           {data && (
             <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 pt-1 text-xs text-muted-foreground">
@@ -83,7 +79,7 @@ export function TransferDetailsDialog({ transferId, onClose }: TransferDetailsDi
         </DialogHeader>
 
         {data && detail.isRefetchError && (
-          <p role="status" className="flex shrink-0 items-start gap-1.5 border-b bg-amber-500/10 px-6 py-2 text-xs text-amber-700 max-md:px-4 dark:text-amber-400">
+          <p role="status" className="flex shrink-0 items-start gap-1.5 border-b bg-warning/10 px-6 py-2 text-xs text-warning max-md:px-4">
             <AlertTriangle className="mt-px size-3.5 shrink-0" aria-hidden="true" />
             <span className="[overflow-wrap:anywhere]">{t("details.stale", { message: display.text(detail.error.message) })}</span>
           </p>
@@ -145,7 +141,6 @@ function Overview({ data }: { data: TransferDetail }) {
   const { t } = useTranslation("transfers")
   const display = useIncognitoDisplay()
   const facts: Fact[] = []
-  // StateDetail shows the progress while the files pass, and the time of the retry of a failure that waits.
   if (data.progress || (data.state === "failed" && data.finishedAt === null && data.retryAt)) {
     facts.push({ label: t("columns.progress"), value: <StateDetail row={data} /> })
   }
@@ -198,13 +193,12 @@ function TorrentRow({ member, crossSeed }: { member: TransferMember; crossSeed: 
   const display = useIncognitoDisplay()
   const name = display.name(member)
   const path = display.savePath(member.hash, member.savePath)
-  // Incognito mode hides the category and the tags, as it hides the other data of the client.
   const labels = display.incognito ? [] : [member.category, ...member.tags].filter(Boolean)
 
   return (
     <li className="space-y-1.5 px-4 py-3">
       <div className="flex items-start gap-2">
-        <span className="min-w-0 flex-1 text-sm font-medium [overflow-wrap:anywhere]" title={name}>{name}</span>
+        <span className="min-w-0 flex-1 text-sm font-medium [overflow-wrap:anywhere]">{name}</span>
         {crossSeed && <Badge variant="secondary" className="shrink-0 font-normal">{t("summary.crossSeed")}</Badge>}
       </div>
       <dl className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-2 gap-y-1 text-xs text-muted-foreground">
@@ -215,8 +209,18 @@ function TorrentRow({ member, crossSeed }: { member: TransferMember; crossSeed: 
       </dl>
       {labels.length > 0 && (
         <div className="flex flex-wrap gap-1">
-          {member.category && <Badge variant="secondary" className="font-normal" title={t("form.category")}>{member.category}</Badge>}
-          {member.tags.map(tag => <Badge key={tag} variant="outline" className="font-normal text-muted-foreground" title={t("form.tags")}>{tag}</Badge>)}
+          {member.category && (
+            <Tooltip>
+              <TooltipTrigger asChild><Badge variant="secondary" className="font-normal">{member.category}</Badge></TooltipTrigger>
+              <TooltipContent>{t("form.category")}</TooltipContent>
+            </Tooltip>
+          )}
+          {member.tags.map(tag => (
+            <Tooltip key={tag}>
+              <TooltipTrigger asChild><Badge variant="outline" className="font-normal text-muted-foreground">{tag}</Badge></TooltipTrigger>
+              <TooltipContent>{t("form.tags")}</TooltipContent>
+            </Tooltip>
+          ))}
         </div>
       )}
     </li>
@@ -225,7 +229,7 @@ function TorrentRow({ member, crossSeed }: { member: TransferMember; crossSeed: 
 
 const lastDots: Partial<Record<TransferState, string>> = {
   waiting: "bg-muted-foreground",
-  done: "bg-emerald-500",
+  done: "bg-success",
   failed: "bg-destructive",
   cancelled: "bg-muted-foreground",
 }
@@ -236,7 +240,6 @@ function Steps({ data }: { data: TransferDetail }) {
   const { t } = useTranslation("transfers")
   const display = useIncognitoDisplay()
   const steps = shownSteps(data.steps)
-  // The data of a step is for the resume of qui. The dialog names only the torrent of a step that adds one.
   const subject = (step: TransferStep) => {
     if (!torrentSteps.has(step.name)) return null
     const member = data.members.find(m => m.hash === step.detail)
@@ -287,10 +290,6 @@ function Log({ data }: { data: TransferDetail }) {
   )
 }
 
-/**
- * The date of each entry where a new day starts. A touch screen shows no title, so the date must be in the text. When
- * all the entries are of one day, no entry names its date.
- */
 function dayBreaks(times: readonly string[]): (string | null)[] {
   const days = times.map(at => formatDateOnly(Date.parse(at) / 1000))
   if (new Set(days).size < 2) return days.map(() => null)
@@ -299,9 +298,14 @@ function dayBreaks(times: readonly string[]): (string | null)[] {
 
 function Clock({ at, day, className }: { at: string; day?: string | null; className?: string }) {
   return (
-    <time dateTime={at} title={formatISOTimestamp(at)} className={cn("shrink-0 tabular-nums text-muted-foreground", className)}>
-      {day && `${day} · `}
-      {formatTimeOnly(Date.parse(at) / 1000, undefined, true)}
-    </time>
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <time dateTime={at} className={cn("shrink-0 tabular-nums text-muted-foreground", className)}>
+          {day && `${day} · `}
+          {formatTimeOnly(Date.parse(at) / 1000, undefined, true)}
+        </time>
+      </TooltipTrigger>
+      <TooltipContent>{formatISOTimestamp(at)}</TooltipContent>
+    </Tooltip>
   )
 }

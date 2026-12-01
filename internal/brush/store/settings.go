@@ -13,7 +13,10 @@ import (
 	"github.com/autobrr/qui/internal/models"
 )
 
-const keyEnabled = "enabled"
+const (
+	keyEnabled     = "enabled"
+	keyReportedDay = "reported_day"
+)
 
 // AAD values bind each sealed column to its purpose, so a cookie cannot be
 // copied into the feed URL column and still decrypt.
@@ -55,6 +58,26 @@ func (s *Store) SetEnabled(ctx context.Context, enabled bool) error {
 		keyEnabled, value)
 	if err != nil {
 		return fmt.Errorf("write brush enabled setting: %w", err)
+	}
+	return nil
+}
+
+// ReportedDay is the day of the last daily report sent, empty before the first.
+func (s *Store) ReportedDay(ctx context.Context) (string, error) {
+	var value string
+	err := s.db.QueryRowContext(ctx, "SELECT value FROM brush_settings WHERE key = ?", keyReportedDay).Scan(&value)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return "", fmt.Errorf("read brush reported day: %w", err)
+	}
+	return value, nil
+}
+
+func (s *Store) SetReportedDay(ctx context.Context, day string) error {
+	_, err := s.db.ExecContext(ctx,
+		"INSERT INTO brush_settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+		keyReportedDay, day)
+	if err != nil {
+		return fmt.Errorf("write brush reported day: %w", err)
 	}
 	return nil
 }

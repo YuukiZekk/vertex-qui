@@ -7,5 +7,8 @@ import { Flows } from "@/pages/Flows"
 import { createFileRoute } from "@tanstack/react-router"
 
 export const Route = createFileRoute("/_authenticated/flows")({
+  staticData: {
+    title: { titleKey: "flowsNav", titleNs: "brush" },
+  },
   component: Flows,
 })

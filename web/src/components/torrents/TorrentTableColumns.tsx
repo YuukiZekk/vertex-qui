@@ -34,6 +34,7 @@ import { cn, formatBytes, formatDuration, getRatioColor } from "@/lib/utils"
 import type { CrossInstanceTorrent, Torrent } from "@/types"
 import type { CellContext } from "@tanstack/react-table"
 import type { TorrentTableColumnDef, TorrentTableFeatures } from "./tanstackTableFeatures"
+import { CellText } from "./table/CellText"
 import {
   AlertCircle,
   ArrowDownAZ,
@@ -76,7 +77,6 @@ function formatEta(seconds: number): string {
   return `${secs}s`
 }
 
-// Calculate minimum column width based on header text
 // averageUpSpeed is bytes per second over the torrent's active time, or undefined
 // before it has been active.
 function averageUpSpeed(torrent: Torrent): number | undefined {
@@ -105,7 +105,7 @@ const TrackerIconCell = memo(({ title, fallback, src }: TrackerIconCellProps) =>
 
   return (
     <div className="flex h-full w-full items-center justify-center" role={title ? "img" : undefined} aria-label={title || undefined}>
-      <div className="flex h-4 w-4 items-center justify-center rounded-sm border border-border/40 bg-muted text-[10px] font-medium uppercase leading-none">
+      <div className="flex h-4 w-4 items-center justify-center rounded-sm border border-border/40 bg-muted text-10 font-medium uppercase leading-none">
         {src && !hasError ? (
           <img
             src={src}
@@ -202,12 +202,10 @@ const getTrackerAwareStatusSortMeta = (torrent: Torrent, supportsTrackerHealth: 
 }
 
 const getStatusIcon = (state: string, trackerHealth?: TrackerHealth | null, supportsTrackerHealth: boolean = true) => {
-  // Check tracker health first if supported
   if (supportsTrackerHealth && trackerHealth) {
     return TRACKER_HEALTH_DISPLAY[trackerHealth].icon
   }
 
-  // Map states to icons matching FilterSidebar.tsx
   switch (state) {
     case "downloading":
     case "metaDL":
@@ -247,7 +245,6 @@ const getStatusIcon = (state: string, trackerHealth?: TrackerHealth | null, supp
     case "stalled":
       return AlertCircle
     default:
-      // For completed state or any other state
       if (state.includes("complet")) {
         return CheckCircle2
       }
@@ -290,7 +287,6 @@ export type TableViewMode = "normal" | "dense" | "compact"
 
 interface CreateColumnsParams {
   incognitoMode: boolean
-  // The selection column shows only when this is set.
   selection?: {
     onSelectAll: () => void
     isAllChecked: boolean
@@ -321,9 +317,7 @@ export const createColumns = ({
   viewMode = "normal",
   trackerCustomizationLookup,
 }: CreateColumnsParams, t: TFunction): TorrentTableColumnDef[] => {
-  // Badge padding classes based on view mode
   const badgePadding = viewMode === "dense" ? "px-1.5 py-0" : ""
-  // 16px icon plus the row padding of the view mode: px-2 (dense) or px-3 (normal).
   const iconColumnWidth = 16 + 2 * (viewMode === "dense" ? 8 : 12)
   const instanceLabel = t("tableColumns.instance")
   const selectionLabel = t("tableColumns.selection")
@@ -344,7 +338,7 @@ export const createColumns = ({
       const instanceName = (row.original as CrossInstanceTorrent).instanceName ?? ""
       return (
         <div className="overflow-hidden whitespace-nowrap text-sm font-medium">
-          <Badge variant="outline" className="text-xs">
+          <Badge variant="outline">
             {instanceName}
           </Badge>
         </div>
@@ -412,7 +406,7 @@ export const createColumns = ({
           const badgeVariant = state === "queuedDL" ? "secondary" : "outline"
           return (
             <div className="flex items-center justify-center gap-1">
-              <Badge variant={badgeVariant} className="text-xs px-1 py-0">
+              <Badge variant={badgeVariant} className="px-1 py-0">
                 Q{priority || "?"}
               </Badge>
               <span className="text-xs text-muted-foreground">{queueType}</span>
@@ -431,13 +425,18 @@ export const createColumns = ({
         const displayName = incognitoMode ? getLinuxIsoName(row.original.hash) : row.original.name
         const helper = row.original.qui_helper
         return (
-          <div className="overflow-hidden whitespace-nowrap text-sm">
+          <div className="flex min-w-0 items-center text-sm">
             {helper && (
-              <Badge variant="outline" className={cn("text-xs mr-1.5", badgePadding)} title={helperHint}>
-                {helper === "share" ? helperShareLabel : helperTransferLabel}
-              </Badge>
+              <Tooltip>
+                <TooltipTrigger asChild openOnTap="only">
+                  <Badge variant="outline" className={cn("mr-1.5 shrink-0", badgePadding)}>
+                    {helper === "share" ? helperShareLabel : helperTransferLabel}
+                  </Badge>
+                </TooltipTrigger>
+                <TooltipContent>{helperHint}</TooltipContent>
+              </Tooltip>
             )}
-            {displayName}
+            <CellText>{displayName}</CellText>
           </div>
         )
       },
@@ -525,7 +524,7 @@ export const createColumns = ({
         if (isQueued && priority > 0) {
           return (
             <div className="flex items-center gap-1">
-              <Badge variant={badgeVariant} className={cn("text-xs", badgePadding, badgeClass)}>
+              <Badge variant={badgeVariant} className={cn(badgePadding, badgeClass)}>
                 {displayLabel}
               </Badge>
               <span className="text-xs text-muted-foreground">#{priority}</span>
@@ -534,7 +533,7 @@ export const createColumns = ({
         }
 
         return (
-          <Badge variant={badgeVariant} className={cn("text-xs", badgePadding, badgeClass)}>
+          <Badge variant={badgeVariant} className={cn(badgePadding, badgeClass)}>
             {displayLabel}
           </Badge>
         )
@@ -629,12 +628,10 @@ export const createColumns = ({
         const ratioA = incognitoMode ? getLinuxRatio(rowA.original.hash) : rowA.original.ratio
         const ratioB = incognitoMode ? getLinuxRatio(rowB.original.hash) : rowB.original.ratio
 
-        // Handle infinity values: -1 should be treated as the highest value
         if (ratioA === -1 && ratioB === -1) return 0
-        if (ratioA === -1) return 1  // ratioA is infinity, so it's greater
-        if (ratioB === -1) return -1 // ratioB is infinity, so it's greater
+        if (ratioA === -1) return 1
+        if (ratioB === -1) return -1
 
-        // Normal numeric comparison
         return ratioA - ratioB
       },
       size: 90,
@@ -656,11 +653,7 @@ export const createColumns = ({
       header: t("tableColumns.category"),
       cell: ({ row }) => {
         const displayCategory = incognitoMode ? getLinuxCategory(row.original.hash) : row.original.category
-        return (
-          <div className="overflow-hidden whitespace-nowrap text-sm">
-            {displayCategory || ""}
-          </div>
-        )
+        return <CellText className="text-sm">{displayCategory}</CellText>
       },
       size: 150,
     },
@@ -670,11 +663,7 @@ export const createColumns = ({
       cell: ({ row }) => {
         const tags = incognitoMode ? getLinuxTags(row.original.hash) : row.original.tags
         const displayTags = Array.isArray(tags) ? tags.join(", ") : tags || ""
-        return (
-          <div className="overflow-hidden whitespace-nowrap text-sm">
-            {displayTags}
-          </div>
-        )
+        return <CellText className="text-sm">{displayTags}</CellText>
       },
       size: 200,
     },
@@ -732,7 +721,6 @@ export const createColumns = ({
       cell: ({ row }) => {
         const tracker = incognitoMode ? getLinuxTracker(row.original.hash) : row.original.tracker
         const { host, fallback, title } = getTrackerDisplayMeta(tracker)
-        // Use primary domain from customization for icon lookup (if customized)
         const trackerDisplayInfo = trackerCustomizationLookup ? resolveTrackerDisplay(host, trackerCustomizationLookup) : null
         const iconDomain = trackerDisplayInfo?.primaryDomain || host
         const iconSrc = resolveTrackerIconSrc(trackerIcons, iconDomain, host)
@@ -754,8 +742,6 @@ export const createColumns = ({
     {
       accessorKey: "tracker",
       header: t("tableColumns.trackerUrl"),
-      // For client-side sorting in cross-seed mode, use the resolved display name.
-      // Return undefined for empty/unknown so sortUndefined: "last" keeps them at the end.
       accessorFn: trackerCustomizationLookup ? (torrent) => {
         const tracker = incognitoMode ? getLinuxTracker(torrent.hash) : torrent.tracker
         const host = extractTrackerHost(tracker)
@@ -765,15 +751,12 @@ export const createColumns = ({
         const displayInfo = resolveTrackerDisplay(host, trackerCustomizationLookup)
         return displayInfo.displayName || undefined
       } : undefined,
-      // Keep empty/unknown trackers at the end regardless of sort direction
       sortUndefined: "last",
       cell: ({ row }) => {
         const tracker = incognitoMode ? getLinuxTracker(row.original.hash) : row.original.tracker
         const host = extractTrackerHost(tracker)
-        // Resolve display name from customizations
         const displayInfo = trackerCustomizationLookup ? resolveTrackerDisplay(host, trackerCustomizationLookup) : { displayName: host, primaryDomain: host, isCustomized: false }
 
-        // Build tooltip content: custom name (if any), hostname, and full URL
         const tooltipParts: string[] = []
         if (displayInfo.isCustomized) {
           tooltipParts.push(`Name: ${displayInfo.displayName}`)
@@ -980,7 +963,6 @@ export const createColumns = ({
       },
       size: calculateMinWidth("Availability"),
     },
-    // incomplete save path is not exposed by the API?
     {
       accessorKey: "infohash_v1",
       header: t("tableColumns.infohashV1"),

@@ -16,6 +16,9 @@ const alertEvery = 30 * time.Minute
 // notification targets.
 type notifier interface {
 	Alert(ctx context.Context, instanceID int, title, message string)
+	// WantsReport says whether any notification target receives the daily report.
+	WantsReport(ctx context.Context) bool
+	Report(ctx context.Context, title, message string)
 }
 
 type alerter struct {
