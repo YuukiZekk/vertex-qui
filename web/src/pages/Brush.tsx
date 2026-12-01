@@ -6,6 +6,7 @@
 import { BrushFeedsCard } from "@/components/brush/BrushFeedsCard"
 import { BrushHeader } from "@/components/brush/BrushHeader"
 import { BrushPerformanceCard } from "@/components/brush/BrushPerformanceCard"
+import { BrushReportCard } from "@/components/brush/BrushReportCard"
 
 export function Brush() {
   return (
@@ -13,6 +14,7 @@ export function Brush() {
       <BrushHeader />
       <BrushPerformanceCard />
       <BrushFeedsCard />
+      <BrushReportCard />
     </div>
   )
 }

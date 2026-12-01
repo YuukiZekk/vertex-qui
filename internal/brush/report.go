@@ -5,16 +5,23 @@ package brush
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"net/http"
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/autobrr/qui/internal/brush/store"
 )
 
+const reportTimeLayout = "15:04"
+
 const (
-	// reportHour is when, in the server's time zone, the report of the day before is sent.
-	reportHour  = 9
 	reportEvery = time.Minute
+	// reportGrace is how long after midnight the report waits for the day's last
+	// site totals, which are stored shortly after the day ends.
+	reportGrace = time.Minute
 )
 
 func (s *Service) runReporter(ctx context.Context) {
@@ -34,7 +41,22 @@ func (s *Service) runReporter(ctx context.Context) {
 // restart does not send it again, and it stays unsent while nothing receives it.
 func (s *Service) reportYesterday(ctx context.Context) {
 	now := s.now().Local()
-	if now.Hour() < reportHour {
+	cfg, err := s.store.ReportConfig(ctx)
+	if err != nil {
+		s.log.Error().Err(err).Msg("read the daily report settings")
+		return
+	}
+	if !cfg.Enabled {
+		return
+	}
+	at, err := time.Parse(reportTimeLayout, cfg.Time)
+	if err != nil {
+		s.log.Error().Err(err).Msg("read the daily report time")
+		return
+	}
+	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
+	due := time.Date(now.Year(), now.Month(), now.Day(), at.Hour(), at.Minute(), 0, 0, now.Location())
+	if now.Before(due) || now.Sub(today) < reportGrace {
 		return
 	}
 	s.alerts.mu.Lock()
@@ -43,7 +65,6 @@ func (s *Service) reportYesterday(ctx context.Context) {
 	if to == nil || !to.WantsReport(ctx) {
 		return
 	}
-	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
 	yesterday := today.AddDate(0, 0, -1)
 	day := yesterday.Format(time.DateOnly)
 	sent, err := s.store.ReportedDay(ctx)
@@ -54,7 +75,7 @@ func (s *Service) reportYesterday(ctx context.Context) {
 	if sent == day {
 		return
 	}
-	message, err := s.reportFor(ctx, yesterday, today)
+	message, err := s.reportFor(ctx, cfg, yesterday, today)
 	if err != nil {
 		s.log.Error().Err(err).Msg("compose the daily report")
 		return
@@ -66,12 +87,46 @@ func (s *Service) reportYesterday(ctx context.Context) {
 	to.Report(ctx, "上传日报 "+day, message)
 }
 
+type reportResponse struct {
+	store.ReportConfig
+	// Receiving is whether any notification target receives the report.
+	Receiving bool `json:"receiving"`
+}
+
+func (s *Service) handleGetReport(w http.ResponseWriter, r *http.Request) {
+	cfg, err := s.store.ReportConfig(r.Context())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err)
+		return
+	}
+	s.alerts.mu.Lock()
+	to := s.alerts.to
+	s.alerts.mu.Unlock()
+	writeJSON(w, http.StatusOK, reportResponse{ReportConfig: cfg, Receiving: to != nil && to.WantsReport(r.Context())})
+}
+
+func (s *Service) handleSetReport(w http.ResponseWriter, r *http.Request) {
+	var cfg store.ReportConfig
+	if !decode(w, r, &cfg) {
+		return
+	}
+	if at, err := time.Parse(reportTimeLayout, cfg.Time); err != nil || at.Format(reportTimeLayout) != cfg.Time {
+		writeError(w, http.StatusBadRequest, errors.New("time must be HH:MM"))
+		return
+	}
+	if err := s.store.SetReportConfig(r.Context(), cfg); err != nil {
+		writeError(w, http.StatusInternalServerError, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
 type reportLine struct {
 	name     string
 	uploaded int64
 }
 
-func (s *Service) reportFor(ctx context.Context, from, to time.Time) (string, error) {
+func (s *Service) reportFor(ctx context.Context, cfg store.ReportConfig, from, to time.Time) (string, error) {
 	day := from.Format(time.DateOnly)
 	totals, err := s.store.TransfersOn(ctx, day)
 	if err != nil {
@@ -128,13 +183,35 @@ func (s *Service) reportFor(ctx context.Context, from, to time.Time) (string, er
 	}
 
 	lines := []string{fmt.Sprintf("上传 %s，下载 %s", reportBytes(up), reportBytes(down))}
-	if len(before) > 0 {
-		lines = append(lines, "前一天上传 "+reportBytes(upBefore))
+	if cfg.Previous && len(before) > 0 {
+		lines = append(lines, reportComparison(up, upBefore))
 	}
-	lines = append(lines, fmt.Sprintf("新增 %d 个种子，删除 %d 个", counts.Added-after.Added, counts.Deleted-after.Deleted))
-	lines = append(lines, reportSection("各下载器上传", machines)...)
-	lines = append(lines, reportSection("各站点上传", siteLines)...)
+	if cfg.Counts {
+		lines = append(lines, fmt.Sprintf("新增 %d 个种子，删除 %d 个", max(0, counts.Added-after.Added), max(0, counts.Deleted-after.Deleted)))
+	}
+	if cfg.Instances {
+		lines = append(lines, reportSection("各下载器上传", machines)...)
+	}
+	if cfg.Sites {
+		lines = append(lines, reportSection("各站点上传", siteLines)...)
+	}
 	return strings.Join(lines, "\n"), nil
+}
+
+func reportComparison(up, before int64) string {
+	diff := up - before
+	sign, size := "多", diff
+	if diff < 0 {
+		sign, size = "少", -diff
+	}
+	if diff == 0 {
+		return "和再前一天持平"
+	}
+	text := fmt.Sprintf("比再前一天%s %s", sign, reportBytes(size))
+	if before > 0 {
+		text += fmt.Sprintf("（%+.1f%%）", float64(diff)/float64(before)*100)
+	}
+	return text
 }
 
 func reportSection(title string, lines []reportLine) []string {

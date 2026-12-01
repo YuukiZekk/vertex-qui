@@ -179,6 +179,23 @@
     "todayUploaded": "Uploaded today",
     "todayDownloaded": "Downloaded today"
   },
+  "report": {
+    "title": "Daily report",
+    "description": "Sends what was uploaded the day before to your notification targets, such as Telegram.",
+    "enabled": "Send the daily report",
+    "time": "Send at",
+    "timeHelp": "In the server's time zone. Each day at this time it sends the day before; at 00:00 it waits about a minute for that day's last figures.",
+    "contents": "Contents (the total upload and download are always in it)",
+    "previous": "Comparison with the day before",
+    "counts": "Torrents added and deleted",
+    "instances": "Upload by downloader",
+    "sites": "Upload by site",
+    "saved": "Daily report settings saved",
+    "saveFailed": "Could not save the daily report settings",
+    "noTarget": "No notification target receives the daily report yet. Save your changes here first, then add or tick one in the notification settings.",
+    "openNotifications": "Open notification settings",
+    "loadFailed": "Could not load the daily report settings: {{message}}"
+  },
   "entryStatus": {
     "pending": "Checking",
     "rejected": "Skipped",

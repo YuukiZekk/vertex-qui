@@ -6,6 +6,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 
@@ -16,6 +17,7 @@ import (
 const (
 	keyEnabled     = "enabled"
 	keyReportedDay = "reported_day"
+	keyReport      = "report"
 )
 
 // AAD values bind each sealed column to its purpose, so a cookie cannot be
@@ -58,6 +60,47 @@ func (s *Store) SetEnabled(ctx context.Context, enabled bool) error {
 		keyEnabled, value)
 	if err != nil {
 		return fmt.Errorf("write brush enabled setting: %w", err)
+	}
+	return nil
+}
+
+// ReportConfig is when the daily report is sent and what it lists.
+type ReportConfig struct {
+	Enabled bool `json:"enabled"`
+	// Time is HH:MM in the server's time zone.
+	Time      string `json:"time"`
+	Previous  bool   `json:"previous"`
+	Counts    bool   `json:"counts"`
+	Instances bool   `json:"instances"`
+	Sites     bool   `json:"sites"`
+}
+
+// ReportConfig reads the report settings; until they are saved it lists everything at midnight.
+func (s *Store) ReportConfig(ctx context.Context) (ReportConfig, error) {
+	cfg := ReportConfig{Enabled: true, Time: "00:00", Previous: true, Counts: true, Instances: true, Sites: true}
+	var value string
+	err := s.db.QueryRowContext(ctx, "SELECT value FROM brush_settings WHERE key = ?", keyReport).Scan(&value)
+	if errors.Is(err, sql.ErrNoRows) {
+		return cfg, nil
+	}
+	if err != nil {
+		return cfg, fmt.Errorf("read brush report settings: %w", err)
+	}
+	if err := json.Unmarshal([]byte(value), &cfg); err != nil {
+		return cfg, fmt.Errorf("parse brush report settings: %w", err)
+	}
+	return cfg, nil
+}
+
+func (s *Store) SetReportConfig(ctx context.Context, cfg ReportConfig) error {
+	value, err := json.Marshal(cfg)
+	if err != nil {
+		return fmt.Errorf("encode brush report settings: %w", err)
+	}
+	if _, err := s.db.ExecContext(ctx,
+		"INSERT INTO brush_settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+		keyReport, string(value)); err != nil {
+		return fmt.Errorf("write brush report settings: %w", err)
 	}
 	return nil
 }

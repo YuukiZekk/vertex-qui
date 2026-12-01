@@ -179,6 +179,23 @@
     "todayUploaded": "今日上传",
     "todayDownloaded": "今日下载"
   },
+  "report": {
+    "title": "每日汇报",
+    "description": "每天定时把前一天的上传量发到 Telegram 等通知目标。",
+    "enabled": "发送每日汇报",
+    "time": "发送时间",
+    "timeHelp": "按服务器时区，每天在这个时间发前一天的汇总。设为 00:00 时会晚约 1 分钟，等前一天的数据写完。",
+    "contents": "汇报内容（总上传和总下载固定包含）",
+    "previous": "和再前一天对比",
+    "counts": "新增和删除的种子数",
+    "instances": "各下载器上传",
+    "sites": "各站点上传",
+    "saved": "每日汇报设置已保存",
+    "saveFailed": "无法保存每日汇报设置",
+    "noTarget": "还没有通知目标接收每日汇报。先保存这里的修改，再去通知设置添加或勾选。",
+    "openNotifications": "打开通知设置",
+    "loadFailed": "无法加载每日汇报设置：{{message}}"
+  },
   "entryStatus": {
     "pending": "检查中",
     "rejected": "已跳过",

@@ -168,7 +168,7 @@ import type {
   TransferHistoryDeletesAnswer,
   TransferHistoryDeletesQuery
 } from "@/types"
-import type { BrushDeletion, BrushEntry, BrushFeed, BrushFeedInput, BrushPerfDetail, BrushPerformance, BrushSite, BrushSiteInput, BrushSiteTest, BrushStatus, BrushTestItem, BrushTransferToday, BrushSiteTransfer, BrushSiteTransferRange, BrushFlows, BrushGroup } from "@/types/brush"
+import type { BrushDeletion, BrushEntry, BrushFeed, BrushFeedInput, BrushPerfDetail, BrushPerformance, BrushReport, BrushReportInput, BrushSite, BrushSiteInput, BrushSiteTest, BrushStatus, BrushTestItem, BrushTransferToday, BrushSiteTransfer, BrushSiteTransferRange, BrushFlows, BrushGroup } from "@/types/brush"
 import type {
   ArrInstance,
   ArrInstanceFormData,
@@ -3142,6 +3142,14 @@ class ApiClient {
 
   async setBrushEnabled(enabled: boolean): Promise<void> {
     return this.request<void>("/brush/settings", { method: "PUT", body: JSON.stringify({ enabled }) })
+  }
+
+  async getBrushReport(): Promise<BrushReport> {
+    return this.request<BrushReport>("/brush/report")
+  }
+
+  async setBrushReport(report: BrushReportInput): Promise<void> {
+    return this.request<void>("/brush/report", { method: "PUT", body: JSON.stringify(report) })
   }
 
   async setBrushFloor(instanceId: number, floorBytes: number): Promise<void> {

@@ -31,6 +31,8 @@ const (
 func (s *Service) Routes(r chi.Router) {
 	r.Get("/status", s.handleStatus)
 	r.Put("/settings", s.handleSettings)
+	r.Get("/report", s.handleGetReport)
+	r.Put("/report", s.handleSetReport)
 	r.Put("/instances/{instanceID}/floor", s.handleFloor)
 	r.Put("/instances/{instanceID}/capacity", s.handleCapacity)
 	r.Put("/instances/{instanceID}/country", s.handleCountry)

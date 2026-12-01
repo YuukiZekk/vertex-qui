@@ -315,3 +315,19 @@ export interface BrushSiteTransfer {
   seconds: number
   sites: Array<{ siteId: number, name: string, uploaded: number, downloaded: number }>
 }
+
+// When the daily upload report is sent and what it lists.
+export interface BrushReportInput {
+  enabled: boolean
+  // HH:MM in the server's time zone.
+  time: string
+  previous: boolean
+  counts: boolean
+  instances: boolean
+  sites: boolean
+}
+
+export interface BrushReport extends BrushReportInput {
+  // Whether any notification target receives it.
+  receiving: boolean
+}
