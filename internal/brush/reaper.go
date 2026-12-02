@@ -221,7 +221,7 @@ func demand(feeds []store.Feed, arrivals []store.Arrival, configs map[int]store.
 	need, rate := make(map[int]int64), make(map[int]float64)
 	for _, f := range feeds {
 		a, ok := byFeed[f.ID]
-		if !f.Enabled || !ok || a.FirstSeen == 0 {
+		if !f.Running(now) || !ok || a.FirstSeen == 0 {
 			continue
 		}
 		span := min(arrivalWindow, now.Sub(time.Unix(a.FirstSeen, 0)))

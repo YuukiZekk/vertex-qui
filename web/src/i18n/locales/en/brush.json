@@ -117,7 +117,16 @@
     "earlyMinutes": "Check after (minutes)",
     "earlyPercent": "Minimum upload (% of size)",
     "earlyValue": "early check {{minutes}} min < {{percent}}%",
-    "groupsHelp": "Instances in the chosen groups, now and later, take part in this feed, alongside any instances checked below."
+    "groupsHelp": "Instances in the chosen groups, now and later, take part in this feed, alongside any instances checked below.",
+    "limitHours": "Run only at certain hours",
+    "limitHoursHelp": "Off means all day. On, in the server's time zone: outside these hours the feed is not polled and no room is made for it; torrents already added keep seeding and are deleted by the rules.",
+    "activeFrom": "From",
+    "activeTo": "Until",
+    "hoursHelp": "An end before the start runs past midnight; 00:00 as the end (12:00 AM on a 12-hour clock) means until midnight.",
+    "hoursValue": "hours {{from}}–{{to}}",
+    "outsideHours": "paused outside its hours",
+    "hoursSame": "The start and the end must differ; to run all day, turn the switch above off.",
+    "hoursMissing": "Enter the start and end times."
   },
   "test": {
     "title": "Test {{name}}",
@@ -416,5 +425,113 @@
     "readIntervalHelp": "How often brush reads the torrents of this group's instances, which also makes qui sync them with qBittorrent. Read brush groups often so decisions come sooner, and seeding groups with many torrents less often to save work. An instance in several groups is read at the shortest interval.",
     "readDefault": "Default (10 s)",
     "readEvery": "Every {{seconds}} s"
+  },
+  "notify": {
+    "kind": "Service",
+    "kindTelegram": "Telegram",
+    "kindUrl": "Other (Shoutrrr URL)",
+    "namePlaceholder": "My Telegram",
+    "botToken": "Bot Token",
+    "botTokenHelp": "Create a bot with @BotFather in Telegram to get it, like 123456789:ABC…, without a leading bot.",
+    "chatId": "Chat ID",
+    "chatIdHelp": "Send the bot a message first, then open api.telegram.org/bot<Bot Token>/getUpdates: the id under chat is it. Group IDs start with -100, a channel can be @name; separate several with commas or spaces.",
+    "tokenRequired": "Enter the Bot Token",
+    "tokenInvalid": "That is not a Bot Token; it looks like 123456789:ABC…",
+    "chatRequired": "Enter the chat ID",
+    "chatInvalid": "A chat ID is a number (groups start with -100) or @channel, several separated by commas"
+  },
+  "notificationEvents": {
+    "torrent_added": {
+      "label": "Torrent added",
+      "description": "A torrent is added (includes tracker, category, tags, and ETA when available)."
+    },
+    "torrent_completed": {
+      "label": "Torrent completed",
+      "description": "A torrent finishes downloading (includes tracker, category, and tags when available)."
+    },
+    "backup_succeeded": {
+      "label": "Backup succeeded",
+      "description": "A backup run completes successfully."
+    },
+    "backup_failed": {
+      "label": "Backup failed",
+      "description": "A backup run fails."
+    },
+    "dir_scan_completed": {
+      "label": "Directory scan completed",
+      "description": "A directory scan run finishes."
+    },
+    "dir_scan_failed": {
+      "label": "Directory scan failed",
+      "description": "A directory scan run fails."
+    },
+    "orphan_scan_completed": {
+      "label": "Orphan scan completed",
+      "description": "An orphan scan run completes (including clean runs)."
+    },
+    "orphan_scan_failed": {
+      "label": "Orphan scan failed",
+      "description": "An orphan scan run fails."
+    },
+    "cross_seed_automation_succeeded": {
+      "label": "Cross-seed RSS automation completed",
+      "description": "An RSS automation run completes (summary counts and samples)."
+    },
+    "cross_seed_automation_failed": {
+      "label": "Cross-seed RSS automation failed",
+      "description": "An RSS automation run fails or completes with errors."
+    },
+    "cross_seed_search_succeeded": {
+      "label": "Cross-seed seeded search completed",
+      "description": "A seeded search run completes (summary counts and samples)."
+    },
+    "cross_seed_search_failed": {
+      "label": "Cross-seed seeded search failed",
+      "description": "A seeded search run fails or is canceled."
+    },
+    "cross_seed_completion_succeeded": {
+      "label": "Cross-seed completion search completed",
+      "description": "A completion search run completes (summary counts and samples)."
+    },
+    "cross_seed_completion_failed": {
+      "label": "Cross-seed completion search failed",
+      "description": "A completion search run fails."
+    },
+    "cross_seed_webhook_succeeded": {
+      "label": "Cross-seed webhook torrent added",
+      "description": "A webhook apply adds one or more torrents."
+    },
+    "cross_seed_webhook_failed": {
+      "label": "Cross-seed webhook failed",
+      "description": "A webhook check or apply fails."
+    },
+    "automations_actions_applied": {
+      "label": "Automations actions applied",
+      "description": "Automation rules applied actions (summary counts and samples; only when actions occur)."
+    },
+    "automations_run_failed": {
+      "label": "Automations run failed",
+      "description": "Automation rules failed to run for an instance (system error)."
+    },
+    "brush_alert": {
+      "label": "Brush alert",
+      "description": "Brushing needs attention: a downloader below its safety floor, a failed deletion, a feed or site that cannot be read, or a downloader that cannot be reached."
+    },
+    "brush_daily_report": {
+      "label": "Daily statistics",
+      "description": "The day before's brush statistics (upload, download and more), sent daily at the time set on the brush page."
+    },
+    "transfer_failed": {
+      "label": "Transfer failed",
+      "description": "A Transfer that you or a rule started fails."
+    },
+    "transfer_finished": {
+      "label": "Transfer finished",
+      "description": "A Transfer that you or a rule started moves its torrents to the target."
+    },
+    "system_notice": {
+      "label": "System notice",
+      "description": "A fault in qui needs an action from you, for example when qui cannot record the Transfer history."
+    }
   }
 }

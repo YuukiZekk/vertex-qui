@@ -5,7 +5,13 @@
 
 import { describe, expect, it } from "vitest"
 
-import { normalizeNotificationUrl } from "@/components/settings/notification-targets"
+import {
+  groupNotificationEvents,
+  normalizeNotificationUrl,
+  parseTelegramUrl,
+  TELEGRAM_TOKEN,
+  telegramUrl
+} from "@/components/settings/notification-targets"
 
 describe("normalizeNotificationUrl", () => {
   it.each([
@@ -16,5 +22,34 @@ describe("normalizeNotificationUrl", () => {
     ["https://hooks.notdiscordapp.com/api/webhooks/123/token", "https://hooks.notdiscordapp.com/api/webhooks/123/token"],
   ])("turns %s into %s", (input, expected) => {
     expect(normalizeNotificationUrl(input)).toBe(expected)
+  })
+})
+
+describe("Telegram targets", () => {
+  it("writes the bot token and chats as a Shoutrrr address and reads it back", () => {
+    const url = telegramUrl({ token: " 123456:AA-bb_c ", chats: "-1001, @news，42" })
+    expect(url).toBe("telegram://123456:AA-bb_c@telegram?chats=-1001,%40news,42")
+    expect(parseTelegramUrl(url)).toEqual({ token: "123456:AA-bb_c", chats: "-1001,@news,42" })
+  })
+
+  it("leaves other addresses to the URL field", () => {
+    expect(parseTelegramUrl("telegram://123:abc@telegram?chats=1&parsemode=HTML")).toBeNull()
+    expect(parseTelegramUrl("discord://token@id")).toBeNull()
+  })
+
+  it("checks the token's shape", () => {
+    expect(TELEGRAM_TOKEN.test("123456:AA-bb_c")).toBe(true)
+    expect(TELEGRAM_TOKEN.test("AA-bb_c")).toBe(false)
+  })
+})
+
+describe("groupNotificationEvents", () => {
+  it("puts the brush events in their own group", () => {
+    const groups = groupNotificationEvents([
+      { type: "brush_alert", label: "", description: "" },
+      { type: "brush_daily_report", label: "", description: "" },
+      { type: "system_notice", label: "", description: "" },
+    ])
+    expect(groups.map((g) => [g.id, g.events.length])).toEqual([["brush", 2], ["other", 1]])
   })
 })

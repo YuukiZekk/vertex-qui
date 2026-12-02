@@ -117,7 +117,16 @@
     "earlyMinutes": "加入多久后检查（分钟）",
     "earlyPercent": "最低上传（占体积 %）",
     "earlyValue": "早期淘汰 {{minutes}} 分钟 <{{percent}}%",
-    "groupsHelp": "选中的集群里现在和以后加入的实例都会参与这个订阅，可以和下面单独勾选的实例同时使用。"
+    "groupsHelp": "选中的集群里现在和以后加入的实例都会参与这个订阅，可以和下面单独勾选的实例同时使用。",
+    "limitHours": "只在指定时段运行",
+    "limitHoursHelp": "关闭时全天运行。开启后按服务器时区：时段外暂停拉取这个订阅，也不为它提前腾空间；已添加的种子照常做种，按规则删种。",
+    "activeFrom": "开始时间",
+    "activeTo": "结束时间",
+    "hoursHelp": "结束早于开始时跨过午夜运行；结束设为 00:00（12 小时制显示为上午 12:00）表示运行到当天 24 点。",
+    "hoursValue": "时段 {{from}}–{{to}}",
+    "outsideHours": "时段外暂停",
+    "hoursSame": "开始和结束时间不能相同；要全天运行，关闭上面的开关。",
+    "hoursMissing": "请填写开始和结束时间。"
   },
   "test": {
     "title": "测试 {{name}}",
@@ -180,21 +189,21 @@
     "todayDownloaded": "今日下载"
   },
   "report": {
-    "title": "每日汇报",
-    "description": "每天定时把前一天的上传量发到 Telegram 等通知目标。",
-    "enabled": "发送每日汇报",
+    "title": "每日统计",
+    "description": "每天定时把前一天的刷流统计（上传、下载等）发到 Telegram 等通知目标。",
+    "enabled": "发送每日统计",
     "time": "发送时间",
     "timeHelp": "按服务器时区，每天在这个时间发前一天的汇总。设为 00:00 时会晚约 1 分钟，等前一天的数据写完。",
-    "contents": "汇报内容（总上传和总下载固定包含）",
+    "contents": "统计内容（总上传和总下载固定包含）",
     "previous": "和再前一天对比",
     "counts": "新增和删除的种子数",
     "instances": "各下载器上传",
     "sites": "各站点上传",
-    "saved": "每日汇报设置已保存",
-    "saveFailed": "无法保存每日汇报设置",
-    "noTarget": "还没有通知目标接收每日汇报。先保存这里的修改，再去通知设置添加或勾选。",
+    "saved": "每日统计设置已保存",
+    "saveFailed": "无法保存每日统计设置",
+    "noTarget": "还没有通知目标接收「每日统计」。如有修改先保存，再去通知设置添加目标，或在已有目标里勾选「刷流 → 每日统计」。",
     "openNotifications": "打开通知设置",
-    "loadFailed": "无法加载每日汇报设置：{{message}}"
+    "loadFailed": "无法加载每日统计设置：{{message}}"
   },
   "entryStatus": {
     "pending": "检查中",
@@ -416,5 +425,113 @@
     "readIntervalHelp": "读取间隔是刷流多久读一次这个集群里各台下载器的种子状态，qui 也随之和 qBittorrent 同步一次。刷流集群读得勤一些，判断更及时；种子很多的保种集群可以读得慢一些，省资源。一台实例在多个集群里时，按最短的间隔读取。",
     "readDefault": "默认（10 秒）",
     "readEvery": "每 {{seconds}} 秒"
+  },
+  "notify": {
+    "kind": "通知方式",
+    "kindTelegram": "Telegram",
+    "kindUrl": "其他（Shoutrrr URL）",
+    "namePlaceholder": "我的 Telegram",
+    "botToken": "Bot Token",
+    "botTokenHelp": "在 Telegram 找 @BotFather 创建机器人后得到，形如 123456789:ABC…，前面不要带 bot。",
+    "chatId": "聊天 ID",
+    "chatIdHelp": "先给机器人发一条消息，再打开 api.telegram.org/bot<Bot Token>/getUpdates，chat 下的 id 就是。群组以 -100 开头，频道可填 @频道名；多个用逗号或空格分开。",
+    "tokenRequired": "请填写 Bot Token",
+    "tokenInvalid": "Bot Token 格式不对，应形如 123456789:ABC…",
+    "chatRequired": "请填写聊天 ID",
+    "chatInvalid": "聊天 ID 应为数字（群组以 -100 开头）或 @频道名，多个用逗号分开"
+  },
+  "notificationEvents": {
+    "torrent_added": {
+      "label": "添加种子",
+      "description": "添加种子时（含 Tracker、分类、标签和预计剩余时间）。"
+    },
+    "torrent_completed": {
+      "label": "种子下载完成",
+      "description": "种子下载完成时（含 Tracker、分类和标签）。"
+    },
+    "backup_succeeded": {
+      "label": "备份成功",
+      "description": "一次备份成功完成。"
+    },
+    "backup_failed": {
+      "label": "备份失败",
+      "description": "一次备份失败。"
+    },
+    "dir_scan_completed": {
+      "label": "目录扫描完成",
+      "description": "一次目录扫描结束。"
+    },
+    "dir_scan_failed": {
+      "label": "目录扫描失败",
+      "description": "一次目录扫描失败。"
+    },
+    "orphan_scan_completed": {
+      "label": "孤立文件扫描完成",
+      "description": "一次孤立文件扫描完成（没找到孤立文件也算）。"
+    },
+    "orphan_scan_failed": {
+      "label": "孤立文件扫描失败",
+      "description": "一次孤立文件扫描失败。"
+    },
+    "cross_seed_automation_succeeded": {
+      "label": "辅种 RSS 自动任务完成",
+      "description": "一次 RSS 自动任务完成（含数量汇总和示例）。"
+    },
+    "cross_seed_automation_failed": {
+      "label": "辅种 RSS 自动任务失败",
+      "description": "一次 RSS 自动任务失败，或完成但有错误。"
+    },
+    "cross_seed_search_succeeded": {
+      "label": "辅种做种搜索完成",
+      "description": "一次做种搜索完成（含数量汇总和示例）。"
+    },
+    "cross_seed_search_failed": {
+      "label": "辅种做种搜索失败",
+      "description": "一次做种搜索失败或被取消。"
+    },
+    "cross_seed_completion_succeeded": {
+      "label": "下载完成触发的辅种搜索完成",
+      "description": "一次下载完成触发的搜索完成（含数量汇总和示例）。"
+    },
+    "cross_seed_completion_failed": {
+      "label": "下载完成触发的辅种搜索失败",
+      "description": "一次下载完成触发的搜索失败。"
+    },
+    "cross_seed_webhook_succeeded": {
+      "label": "辅种 Webhook 添加了种子",
+      "description": "Webhook 添加了一个或多个种子。"
+    },
+    "cross_seed_webhook_failed": {
+      "label": "辅种 Webhook 失败",
+      "description": "Webhook 检查或添加失败。"
+    },
+    "automations_actions_applied": {
+      "label": "自动化规则已执行",
+      "description": "自动化规则执行了操作（含数量汇总和示例；没有操作时不发）。"
+    },
+    "automations_run_failed": {
+      "label": "自动化规则运行失败",
+      "description": "某个实例的自动化规则没能运行（系统错误）。"
+    },
+    "brush_alert": {
+      "label": "刷流报警",
+      "description": "刷流需要处理时：下载器低于安全底线、删种失败、订阅或站点读取失败、下载器连不上。"
+    },
+    "brush_daily_report": {
+      "label": "每日统计",
+      "description": "前一天的刷流统计（上传、下载等），每天在刷流页设置的时间发送。"
+    },
+    "transfer_failed": {
+      "label": "传输失败",
+      "description": "你或规则发起的传输失败。"
+    },
+    "transfer_finished": {
+      "label": "传输完成",
+      "description": "你或规则发起的传输已完成，种子已移到目标实例。"
+    },
+    "system_notice": {
+      "label": "系统通知",
+      "description": "qui 出现需要你处理的故障，例如无法记录传输历史。"
+    }
   }
 }

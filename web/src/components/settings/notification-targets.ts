@@ -5,14 +5,14 @@
 
 import type { NotificationEventDefinition } from "@/types"
 
-export type NotificationEventGroupId = "torrent" | "maintenance" | "crossSeed" | "automations" | "other"
+export type NotificationEventGroupId = "torrent" | "maintenance" | "crossSeed" | "automations" | "brush" | "other"
 
 export interface NotificationEventGroup {
   id: NotificationEventGroupId
   events: NotificationEventDefinition[]
 }
 
-const GROUP_ORDER: readonly NotificationEventGroupId[] = ["torrent", "maintenance", "crossSeed", "automations", "other"]
+const GROUP_ORDER: readonly NotificationEventGroupId[] = ["torrent", "maintenance", "crossSeed", "automations", "brush", "other"]
 
 const MAINTENANCE_EVENTS = new Set([
   "backup_succeeded",
@@ -28,6 +28,7 @@ function groupOf(type: string): NotificationEventGroupId {
   if (MAINTENANCE_EVENTS.has(type)) return "maintenance"
   if (type.startsWith("cross_seed_")) return "crossSeed"
   if (type.startsWith("automations_")) return "automations"
+  if (type.startsWith("brush_")) return "brush"
   return "other"
 }
 
@@ -53,6 +54,8 @@ export function maskNotificationUrl(rawUrl: string): string {
     const scheme = parsed.protocol.replace(":", "")
     if (!scheme) return REDACTED
     if (scheme === "notifiarr" || scheme === "notifiarrapi") return `${scheme}://${REDACTED}`
+    const telegram = parseTelegramUrl(trimmed)
+    if (telegram) return `telegram://${REDACTED}@telegram?chats=${telegram.chats}`
 
     const hasUserInfo = parsed.username !== "" || parsed.password !== ""
     const path = parsed.pathname && parsed.pathname !== "/" ? `/${REDACTED}` : ""
@@ -93,4 +96,32 @@ export function normalizeNotificationUrl(rawUrl: string): string {
   const trimmed = rawUrl.trim()
   if (!trimmed || trimmed.startsWith("discord://")) return rawUrl
   return convertDiscordWebhookUrl(trimmed) ?? rawUrl
+}
+
+export interface TelegramTarget {
+  token: string
+  chats: string
+}
+
+export const TELEGRAM_TOKEN = /^\d+:[\w-]+$/
+
+export function telegramChats(chats: string): string[] {
+  return chats.split(/[,，\s]+/).filter(Boolean)
+}
+
+export const TELEGRAM_CHAT = /^(-?\d+|@\w{4,})$/
+
+export function telegramUrl({ token, chats }: TelegramTarget): string {
+  const ids = telegramChats(chats).join(",")
+  return `telegram://${token.trim()}@telegram?chats=${encodeURIComponent(ids).replaceAll("%2C", ",")}`
+}
+
+export function parseTelegramUrl(rawUrl: string): TelegramTarget | null {
+  const match = /^telegram:\/\/([^@/?#]+)@telegram\/?\?chats=([^&#]*)$/i.exec(rawUrl.trim())
+  if (!match) return null
+  try {
+    return { token: decodeURIComponent(match[1]), chats: decodeURIComponent(match[2]) }
+  } catch {
+    return null
+  }
 }

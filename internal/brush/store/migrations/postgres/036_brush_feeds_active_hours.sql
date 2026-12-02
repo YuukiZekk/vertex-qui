@@ -1,0 +1,1 @@
+ALTER TABLE brush_feeds ADD COLUMN active_hours TEXT NOT NULL DEFAULT ''

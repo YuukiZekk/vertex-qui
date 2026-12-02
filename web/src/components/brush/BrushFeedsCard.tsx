@@ -84,6 +84,7 @@ export function BrushFeedsCard() {
                     <div className="flex items-center gap-2">
                       <span className="font-medium">{feed.name}</span>
                       {!feed.enabled && <StateBadge tone="neutral">{t("feeds.off")}</StateBadge>}
+                      {feed.outsideHours && <StateBadge tone="neutral">{t("feeds.outsideHours")}</StateBadge>}
                       {site && !site.hasCookie && <StateBadge tone="error">{t("sites.cookieMissing")}</StateBadge>}
                     </div>
                   </TableCell>
@@ -101,6 +102,7 @@ export function BrushFeedsCard() {
                     {[
                       feed.freeOnly && t("feeds.freeOnly"),
                       feed.skipHr && t("feeds.skipHr"),
+                      feed.activeFrom && t("feeds.hoursValue", { from: feed.activeFrom, to: feed.activeTo }),
                       feed.ageFromFirstSeen && t("feeds.ageFromFirstSeenShort"),
                       feed.category && t("feeds.categoryValue", { category: feed.category }),
                       feed.earlyCheckSeconds > 0 && t("feeds.earlyValue", {
@@ -181,7 +183,14 @@ function FeedDialog({ feed, onClose }: { feed: BrushFeed | null, onClose: () => 
     earlyMinutes: feed?.earlyCheckSeconds ? String(feed.earlyCheckSeconds / 60) : "15",
     earlyPercent: feed?.earlyCheckSeconds ? ratioToPercent(feed.earlyMinRatio) : "2",
     enabled: feed?.enabled ?? true,
+    // A new feed, and one saved before hours existed, runs all day.
+    limitHours: Boolean(feed?.activeFrom),
+    activeFrom: feed?.activeFrom || "06:00",
+    activeTo: feed?.activeTo || "00:00",
   })
+  const missingHours = form.limitHours && (!form.activeFrom || !form.activeTo)
+  const sameHours = form.limitHours && !missingHours && form.activeFrom === form.activeTo
+  const hoursError = missingHours ? t("feeds.hoursMissing") : sameHours ? t("feeds.hoursSame") : ""
   const set = <K extends keyof typeof form>(key: K, value: (typeof form)[K]) => setForm((prev) => ({ ...prev, [key]: value }))
   const selectedSite = sites?.find((s) => String(s.id) === form.siteId)
   const save = useMutation({
@@ -204,6 +213,8 @@ function FeedDialog({ feed, onClose }: { feed: BrushFeed | null, onClose: () => 
         earlyCheckSeconds: form.early ? Math.round(Number(form.earlyMinutes) * 60) : 0,
         earlyMinRatio: form.early ? Number(form.earlyPercent) / 100 : 0,
         enabled: form.enabled,
+        activeFrom: form.limitHours ? form.activeFrom : "",
+        activeTo: form.limitHours ? form.activeTo : "",
       })
     },
     onSuccess: () => {
@@ -343,6 +354,28 @@ function FeedDialog({ feed, onClose }: { feed: BrushFeed | null, onClose: () => 
                 </div>
               )}
               <ToggleRow
+                id="feed-hours"
+                label={t("feeds.limitHours")}
+                description={t("feeds.limitHoursHelp")}
+                checked={form.limitHours}
+                onCheckedChange={(v) => set("limitHours", v)}
+              />
+              {form.limitHours && (
+                <div className="space-y-2">
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <Field id="feed-active-from" label={t("feeds.activeFrom")}>
+                      <Input id="feed-active-from" type="time" required value={form.activeFrom} onChange={(e) => set("activeFrom", e.target.value.slice(0, 5))} />
+                    </Field>
+                    <Field id="feed-active-to" label={t("feeds.activeTo")}>
+                      <Input id="feed-active-to" type="time" required value={form.activeTo} onChange={(e) => set("activeTo", e.target.value.slice(0, 5))} />
+                    </Field>
+                  </div>
+                  <p className={hoursError ? "text-xs text-destructive" : "text-xs text-muted-foreground"}>
+                    {hoursError || t("feeds.hoursHelp")}
+                  </p>
+                </div>
+              )}
+              <ToggleRow
                 id="feed-enabled"
                 label={t("feeds.enabled")}
                 description={t("feeds.enabledHelp")}
@@ -354,7 +387,7 @@ function FeedDialog({ feed, onClose }: { feed: BrushFeed | null, onClose: () => 
         </div>
         <DialogFooter className="flex-shrink-0 border-t pt-4">
           <Button variant="outline" onClick={onClose}>{t("actions.cancel")}</Button>
-          <Button disabled={save.isPending || (form.instanceIds.length === 0 && form.groupIds.length === 0) || !selectedSite} onClick={() => save.mutate()}>{t("actions.save")}</Button>
+          <Button disabled={save.isPending || (form.instanceIds.length === 0 && form.groupIds.length === 0) || !selectedSite || Boolean(hoursError)} onClick={() => save.mutate()}>{t("actions.save")}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

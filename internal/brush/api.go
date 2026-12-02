@@ -277,6 +277,15 @@ type feedBody struct {
 	InstanceIDs       []int   `json:"instanceIds"`
 	GroupIDs          []int64 `json:"groupIds"`
 	Enabled           bool    `json:"enabled"`
+	ActiveFrom        string  `json:"activeFrom"`
+	ActiveTo          string  `json:"activeTo"`
+}
+
+// feedView is a feed as the page shows it.
+type feedView struct {
+	store.Feed
+	// OutsideHours is whether the feed is on but not read now, being outside its hours.
+	OutsideHours bool `json:"outsideHours"`
 }
 
 func (s *Service) handleListFeeds(w http.ResponseWriter, r *http.Request) {
@@ -285,10 +294,12 @@ func (s *Service) handleListFeeds(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, err)
 		return
 	}
-	if feeds == nil {
-		feeds = []store.Feed{}
+	now := s.now()
+	views := make([]feedView, len(feeds))
+	for i, f := range feeds {
+		views[i] = feedView{Feed: f, OutsideHours: f.Enabled && !f.Running(now)}
 	}
-	writeJSON(w, http.StatusOK, feeds)
+	writeJSON(w, http.StatusOK, views)
 }
 
 func (s *Service) handleSaveFeed(w http.ResponseWriter, r *http.Request) {
@@ -302,6 +313,7 @@ func (s *Service) handleSaveFeed(w http.ResponseWriter, r *http.Request) {
 		FreeOnly: body.FreeOnly, SkipHR: body.SkipHR, WindowSeconds: body.WindowSeconds, AgeFromFirstSeen: body.AgeFromFirstSeen, Category: strings.TrimSpace(body.Category),
 		InstanceIDs: normalizeIDs(body.InstanceIDs), GroupIDs: normalizeIDs(body.GroupIDs), Enabled: body.Enabled,
 		EarlyCheckSeconds: body.EarlyCheckSeconds, EarlyMinRatio: body.EarlyMinRatio,
+		ActiveFrom: body.ActiveFrom, ActiveTo: body.ActiveTo,
 	}
 	if f.EarlyCheckSeconds == 0 {
 		f.EarlyMinRatio = 0
@@ -362,6 +374,15 @@ func validateFeed(f store.Feed, create bool) string {
 		return "earlyCheckSeconds must be 0 or between 5 minutes and 6 hours"
 	case f.EarlyCheckSeconds != 0 && (f.EarlyMinRatio <= 0 || f.EarlyMinRatio > 1):
 		return "earlyMinRatio must be above 0 and at most 1"
+	case f.ActiveFrom != "" || f.ActiveTo != "":
+		from, okFrom := store.MinuteOfDay(f.ActiveFrom)
+		to, okTo := store.MinuteOfDay(f.ActiveTo)
+		if !okFrom || !okTo {
+			return "activeFrom and activeTo must both be HH:MM, or both empty for all day"
+		}
+		if from == to {
+			return "activeFrom and activeTo must differ; leave both empty for all day"
+		}
 	}
 	return ""
 }

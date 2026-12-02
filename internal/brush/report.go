@@ -84,7 +84,7 @@ func (s *Service) reportYesterday(ctx context.Context) {
 		s.log.Error().Err(err).Msg("store the last daily report")
 		return
 	}
-	to.Report(ctx, "上传日报 "+day, message)
+	to.Report(ctx, "每日统计 "+day, message)
 }
 
 type reportResponse struct {

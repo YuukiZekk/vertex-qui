@@ -103,11 +103,17 @@ export interface BrushFeed {
   // Brush also places on the instances these groups have at the time.
   groupIds: number[]
   enabled: boolean
+  // "HH:MM" in the server's time zone; the feed is read from activeFrom up to
+  // activeTo, past midnight when activeTo is not later. Both empty means all day.
+  activeFrom: string
+  activeTo: string
+  // The feed is on but not read now, being outside its hours.
+  outsideHours: boolean
   lastFetchAt: number
   lastError: string
 }
 
-export interface BrushFeedInput extends Omit<BrushFeed, "id" | "lastFetchAt" | "lastError"> {
+export interface BrushFeedInput extends Omit<BrushFeed, "id" | "lastFetchAt" | "lastError" | "outsideHours"> {
   // Empty keeps the stored URL on update; the URL carries the passkey and is never returned.
   url: string
 }

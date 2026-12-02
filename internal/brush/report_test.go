@@ -49,7 +49,7 @@ func TestDailyReport(t *testing.T) {
 	svc.reportYesterday(ctx)
 	svc.reportYesterday(ctx)
 	require.Len(t, n.reports, 1)
-	require.Contains(t, n.reports[0], "上传日报 2026-12-01")
+	require.Contains(t, n.reports[0], "每日统计 2026-12-01")
 	require.Regexp(t, `上传 3(\.0+)? GiB，下载 1(\.0+)? GiB`, n.reports[0])
 	require.Regexp(t, `vps-1：3(\.0+)? GiB`, n.reports[0])
 

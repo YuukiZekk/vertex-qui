@@ -52,7 +52,7 @@ func (s *Service) run(ctx context.Context) {
 	}
 }
 
-// tick starts a poll for every enabled feed whose interval has passed. While the
+// tick starts a poll for every running feed whose interval has passed. While the
 // master switch is off, nothing polls and every feed starts over with a baseline.
 func (s *Service) tick(ctx context.Context) {
 	enabled, err := s.store.Enabled(ctx)
@@ -74,7 +74,9 @@ func (s *Service) tick(ctx context.Context) {
 	}
 	now := s.now()
 	for _, f := range feeds {
-		if !f.Enabled {
+		// Outside its hours a feed is off: it starts over with a baseline, so the
+		// torrents listed while it was off are not added when it comes back.
+		if !f.Running(now) {
 			delete(s.baselined, f.ID)
 			continue
 		}

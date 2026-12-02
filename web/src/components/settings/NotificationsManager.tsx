@@ -19,12 +19,18 @@ import {
   groupNotificationEvents,
   maskNotificationUrl,
   normalizeNotificationUrl,
+  parseTelegramUrl,
+  TELEGRAM_CHAT,
+  TELEGRAM_TOKEN,
+  telegramChats,
+  telegramUrl,
   type NotificationEventGroup
 } from "@/components/settings/notification-targets"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Input } from "@/components/ui/input"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { api } from "@/lib/api"
 import { cn } from "@/lib/utils"
 import type { NotificationEventDefinition, NotificationTarget, NotificationTargetRequest } from "@/types"
@@ -201,30 +207,67 @@ interface TargetEditorProps {
 interface FormErrors {
   name?: string
   url?: string
+  token?: string
+  chats?: string
   events?: string
 }
 
+type TargetKind = "telegram" | "url"
+
 function TargetEditor({ open, onOpenChange, target, definitions, pending, submitDisabled, error, onSave }: TargetEditorProps) {
   const { t } = useTranslation("settings")
+  const { t: tb } = useTranslation("brush")
   const groups = useMemo(() => groupNotificationEvents(definitions), [definitions])
   const [name, setName] = useState(target?.name ?? "")
   const [url, setUrl] = useState(target?.url ?? "")
+  const [telegram] = useState(() => (target ? parseTelegramUrl(target.url) : { token: "", chats: "" }))
+  const [kind, setKind] = useState<TargetKind>(telegram ? "telegram" : "url")
+  const [token, setToken] = useState(telegram?.token ?? "")
+  const [chats, setChats] = useState(telegram?.chats ?? "")
   const [enabled, setEnabled] = useState(target?.enabled ?? true)
   const [eventTypes, setEventTypes] = useState<ReadonlySet<string>>(() => {
     const known = definitions.map((event) => event.type)
-    return new Set(target ? known.filter((type) => target.eventTypes?.includes(type)) : known)
+    return new Set(target ? known.filter((type) => target.eventTypes?.includes(type)) : known.filter((type) => type.startsWith("brush_")))
   })
   const [errors, setErrors] = useState<FormErrors>({})
   const nameRef = useRef<HTMLInputElement>(null)
   const urlRef = useRef<HTMLInputElement>(null)
+  const tokenRef = useRef<HTMLInputElement>(null)
+  const chatsRef = useRef<HTMLInputElement>(null)
   const eventsRef = useRef<HTMLDivElement>(null)
+
+  const switchKind = (next: TargetKind) => {
+    if (next === kind) return
+    if (next === "url" && token.trim()) setUrl(telegramUrl({ token: token.trim(), chats }))
+    if (next === "telegram") {
+      const parsed = parseTelegramUrl(url)
+      if (parsed) {
+        setToken(parsed.token)
+        setChats(parsed.chats)
+      }
+    }
+    setErrors((prev) => ({ ...prev, url: undefined, token: undefined, chats: undefined }))
+    setKind(next)
+  }
 
   const submit = () => {
     const trimmedName = name.trim()
-    const trimmedUrl = normalizeNotificationUrl(url).trim()
+    const isTelegram = kind === "telegram"
+    const trimmedToken = token.trim()
+    const trimmedUrl = isTelegram ? telegramUrl({ token: trimmedToken, chats }) : normalizeNotificationUrl(url).trim()
+    const chatsError = (value: string) => {
+      const ids = telegramChats(value)
+      if (ids.length === 0) return tb("notify.chatRequired")
+      return ids.every((id) => TELEGRAM_CHAT.test(id)) ? undefined : tb("notify.chatInvalid")
+    }
+    const tokenError = !trimmedToken
+      ? tb("notify.tokenRequired")
+      : TELEGRAM_TOKEN.test(trimmedToken) ? undefined : tb("notify.tokenInvalid")
     const next: FormErrors = {
       name: trimmedName ? undefined : t("notifications.validation.nameRequired"),
-      url: trimmedUrl ? undefined : t("notifications.validation.urlRequired"),
+      url: isTelegram || trimmedUrl ? undefined : t("notifications.validation.urlRequired"),
+      token: isTelegram ? tokenError : undefined,
+      chats: isTelegram ? chatsError(chats) : undefined,
       events: eventTypes.size > 0 ? undefined : t("notifications.validation.selectEvent"),
     }
     setErrors(next)
@@ -232,6 +275,10 @@ function TargetEditor({ open, onOpenChange, target, definitions, pending, submit
       nameRef.current?.focus()
     } else if (next.url) {
       urlRef.current?.focus()
+    } else if (next.token) {
+      tokenRef.current?.focus()
+    } else if (next.chats) {
+      chatsRef.current?.focus()
     } else if (next.events) {
       eventsRef.current?.focus()
     } else {
@@ -255,7 +302,7 @@ function TargetEditor({ open, onOpenChange, target, definitions, pending, submit
         <Input
           ref={nameRef}
           value={name}
-          placeholder={t("notifications.form.namePlaceholder")}
+          placeholder={kind === "telegram" ? tb("notify.namePlaceholder") : t("notifications.form.namePlaceholder")}
           autoComplete="off"
           onChange={(event) => {
             setName(event.target.value)
@@ -263,30 +310,73 @@ function TargetEditor({ open, onOpenChange, target, definitions, pending, submit
           }}
         />
       </Field>
-      <Field
-        label={t("notifications.form.url")}
-        help={
-          <>
-            {t("notifications.form.urlDescriptionPrefix")} <span className="font-mono">{t("notifications.form.examples.notifiarr")}</span>.{" "}
-            {t("notifications.form.urlDescriptionSuffix")} <span className="font-mono">{t("notifications.form.examples.discord")}</span>.
-          </>
-        }
-        error={errors.url}
-      >
-        <Input
-          ref={urlRef}
-          value={url}
-          placeholder={t("notifications.form.urlPlaceholder")}
-          autoComplete="off"
-          autoCapitalize="off"
-          spellCheck={false}
-          className="font-mono text-13"
-          onChange={(event) => {
-            setUrl(normalizeNotificationUrl(event.target.value))
-            setErrors((prev) => ({ ...prev, url: undefined }))
-          }}
-        />
+      <Field label={tb("notify.kind")}>
+        <Select value={kind} onValueChange={(value) => switchKind(value === "url" ? "url" : "telegram")}>
+          <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="telegram">{tb("notify.kindTelegram")}</SelectItem>
+            <SelectItem value="url">{tb("notify.kindUrl")}</SelectItem>
+          </SelectContent>
+        </Select>
       </Field>
+      {kind === "telegram" ? (
+        <>
+          <Field label={tb("notify.botToken")} description={tb("notify.botTokenHelp")} error={errors.token}>
+            <Input
+              ref={tokenRef}
+              value={token}
+              autoComplete="off"
+              autoCapitalize="off"
+              spellCheck={false}
+              className="font-mono text-13"
+              onChange={(event) => {
+                setToken(event.target.value)
+                setErrors((prev) => ({ ...prev, token: undefined }))
+              }}
+            />
+          </Field>
+          <Field label={tb("notify.chatId")} description={tb("notify.chatIdHelp")} error={errors.chats}>
+            <Input
+              ref={chatsRef}
+              value={chats}
+              inputMode="text"
+              autoComplete="off"
+              autoCapitalize="off"
+              spellCheck={false}
+              className="font-mono text-13"
+              onChange={(event) => {
+                setChats(event.target.value)
+                setErrors((prev) => ({ ...prev, chats: undefined }))
+              }}
+            />
+          </Field>
+        </>
+      ) : (
+        <Field
+          label={t("notifications.form.url")}
+          help={
+            <>
+              {t("notifications.form.urlDescriptionPrefix")} <span className="font-mono">{t("notifications.form.examples.notifiarr")}</span>.{" "}
+              {t("notifications.form.urlDescriptionSuffix")} <span className="font-mono">{t("notifications.form.examples.discord")}</span>.
+            </>
+          }
+          error={errors.url}
+        >
+          <Input
+            ref={urlRef}
+            value={url}
+            placeholder={t("notifications.form.urlPlaceholder")}
+            autoComplete="off"
+            autoCapitalize="off"
+            spellCheck={false}
+            className="font-mono text-13"
+            onChange={(event) => {
+              setUrl(normalizeNotificationUrl(event.target.value))
+              setErrors((prev) => ({ ...prev, url: undefined }))
+            }}
+          />
+        </Field>
+      )}
       <SwitchRow label={t("notifications.form.enabled")} checked={enabled} onCheckedChange={setEnabled} />
       <EventPicker
         ref={eventsRef}
@@ -395,6 +485,7 @@ function EventGroupRows({ group, selected, onSet }: { group: NotificationEventGr
 }
 
 function EventOption({ event, checked, onCheckedChange }: { event: NotificationEventDefinition; checked: boolean; onCheckedChange: (on: boolean) => void }) {
+  const { t } = useTranslation("brush")
   const id = useId()
   const descriptionId = useId()
   return (
@@ -407,8 +498,10 @@ function EventOption({ event, checked, onCheckedChange }: { event: NotificationE
         className={cn("mt-0.5", CHECKBOX_TAP)}
       />
       <label htmlFor={id} className="min-w-0 flex-1 cursor-pointer">
-        <span className="block text-sm">{event.label}</span>
-        <span id={descriptionId} className="block text-xs text-muted-foreground">{event.description}</span>
+        <span className="block text-sm">{t(`notificationEvents.${event.type}.label`, { defaultValue: event.label })}</span>
+        <span id={descriptionId} className="block text-xs text-muted-foreground">
+          {t(`notificationEvents.${event.type}.description`, { defaultValue: event.description })}
+        </span>
       </label>
     </li>
   )
