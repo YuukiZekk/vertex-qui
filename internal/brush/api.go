@@ -219,18 +219,24 @@ func (s *Service) handleSaveSite(w http.ResponseWriter, r *http.Request) {
 		Cookie               string `json:"cookie"`
 		TorrentUploadLimit   int64  `json:"torrentUploadLimit"`
 		TorrentDownloadLimit int64  `json:"torrentDownloadLimit"`
+		ProtectHours         int    `json:"protectHours"`
 	}
 	if !decode(w, r, &body) {
 		return
 	}
 	st := store.Site{Name: strings.TrimSpace(body.Name), BaseURL: strings.TrimRight(strings.TrimSpace(body.BaseURL), "/"),
-		Cookie: strings.TrimSpace(body.Cookie), TorrentUploadLimit: body.TorrentUploadLimit, TorrentDownloadLimit: body.TorrentDownloadLimit}
+		Cookie: strings.TrimSpace(body.Cookie), TorrentUploadLimit: body.TorrentUploadLimit, TorrentDownloadLimit: body.TorrentDownloadLimit,
+		ProtectHours: body.ProtectHours}
 	if st.Name == "" || !isHTTPURL(st.BaseURL) {
 		writeError(w, http.StatusBadRequest, errors.New("name and an http(s) baseUrl are required"))
 		return
 	}
 	if st.TorrentUploadLimit < 0 || st.TorrentDownloadLimit < 0 {
 		writeError(w, http.StatusBadRequest, errors.New("torrentUploadLimit and torrentDownloadLimit must not be negative"))
+		return
+	}
+	if st.ProtectHours < 0 || st.ProtectHours > maxProtectHours {
+		writeError(w, http.StatusBadRequest, errors.New("protectHours must be between 0 and " + strconv.Itoa(maxProtectHours)))
 		return
 	}
 	s.saveAndRespond(w, r, func(id int64, create bool) (int64, error) {

@@ -106,6 +106,7 @@ export function BrushSitesCard() {
                     <span className="flex items-center gap-0.5"><ChevronDown className="h-3 w-3" />{formatBytes(s.todayDownloaded)}</span>
                     <span>{speed(s.uploadSpeed)}</span>
                     <span>{t("sitesPage.torrentsValue", { count: s.torrents })}</span>
+                    {s.protectHours > 0 && <span>{t("sites.protectValue", { count: s.protectHours })}</span>}
                   </div>
                 </div>
                 <Button variant="ghost" size="icon" className="size-11" aria-label={t("actions.edit")} onClick={() => setEditing(s)}>
@@ -141,6 +142,7 @@ export function BrushSitesCard() {
                       {s.baseUrl}
                       {s.torrentUploadLimit > 0 && <span className="ml-2">{t("sites.uploadLimitValue", { value: bytesPerSecondToMBs(s.torrentUploadLimit) })}</span>}
                       {s.torrentDownloadLimit > 0 && <span className="ml-2">{t("sites.downloadLimitValue", { value: bytesPerSecondToMBs(s.torrentDownloadLimit) })}</span>}
+                      {s.protectHours > 0 && <span className="ml-2">{t("sites.protectValue", { count: s.protectHours })}</span>}
                     </div>
                   </TableCell>
                   <TableCell>
@@ -183,6 +185,10 @@ export function BrushSitesCard() {
   )
 }
 
+// The server keeps a site's protection within the 14 days it remembers which feed
+// added a torrent.
+const MAX_PROTECT_HOURS = 336
+
 function SiteDialog({ site, onClose }: { site: BrushSite | null, onClose: () => void }) {
   const { t } = useTranslation("brush")
   const queryClient = useQueryClient()
@@ -192,7 +198,12 @@ function SiteDialog({ site, onClose }: { site: BrushSite | null, onClose: () => 
     cookie: "",
     uploadLimitMBs: site?.torrentUploadLimit ? bytesPerSecondToMBs(site.torrentUploadLimit) : "",
     downloadLimitMBs: site?.torrentDownloadLimit ? bytesPerSecondToMBs(site.torrentDownloadLimit) : "",
+    protectHours: site?.protectHours ? String(site.protectHours) : "",
   })
+  const protectText = form.protectHours.trim()
+  const protectHours = protectText === "" ? 0 : Number(protectText)
+  const protectValid = protectText === "" || (/^\d+$/.test(protectText) && protectHours <= MAX_PROTECT_HOURS)
+  const protectError = protectValid ? "" : t("sites.protectInvalid", { max: MAX_PROTECT_HOURS })
   const set = <K extends keyof typeof form>(key: K, value: (typeof form)[K]) => setForm((prev) => ({ ...prev, [key]: value }))
   const save = useMutation({
     mutationFn: () => api.saveBrushSite(site?.id ?? null, {
@@ -201,6 +212,7 @@ function SiteDialog({ site, onClose }: { site: BrushSite | null, onClose: () => 
       cookie: form.cookie,
       torrentUploadLimit: form.uploadLimitMBs ? mbsToBytesPerSecond(form.uploadLimitMBs) : 0,
       torrentDownloadLimit: form.downloadLimitMBs ? mbsToBytesPerSecond(form.downloadLimitMBs) : 0,
+      protectHours,
     }),
     onSuccess: () => {
       onClose()
@@ -274,10 +286,34 @@ function SiteDialog({ site, onClose }: { site: BrushSite | null, onClose: () => 
               </Field>
             </div>
           </FormSection>
+
+          <FormSection title={t("sitesPage.sectionDelete")}>
+            <Field
+              id="site-protect"
+              label={t("sites.protect")}
+              help={(
+                <>
+                  {protectError && <span className="block text-destructive">{protectError}</span>}
+                  <span>{t("sites.protectHelp")}</span>
+                </>
+              )}
+            >
+              <Input
+                id="site-protect"
+                type="text"
+                inputMode="numeric"
+                aria-invalid={Boolean(protectError)}
+                className="sm:max-w-[calc(50%-0.5rem)]"
+                value={form.protectHours}
+                placeholder={t("sites.protectPlaceholder")}
+                onChange={(e) => set("protectHours", e.target.value)}
+              />
+            </Field>
+          </FormSection>
         </div>
         <DialogFooter className="flex-shrink-0 border-t pt-4">
           <Button variant="outline" onClick={onClose}>{t("actions.cancel")}</Button>
-          <Button disabled={save.isPending || !form.name.trim() || !form.baseUrl.trim()} onClick={() => save.mutate()}>
+          <Button disabled={save.isPending || !form.name.trim() || !form.baseUrl.trim() || Boolean(protectError)} onClick={() => save.mutate()}>
             {t("actions.save")}
           </Button>
         </DialogFooter>

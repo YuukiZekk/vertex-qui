@@ -1,0 +1,1 @@
+ALTER TABLE brush_sites ADD COLUMN protect_hours INTEGER NOT NULL DEFAULT 0

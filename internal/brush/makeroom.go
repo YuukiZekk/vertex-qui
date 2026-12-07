@@ -73,9 +73,20 @@ func (s *Service) makeRoom(ctx context.Context, cands []candidate, tf site.Torre
 	added, factors := s.loadCalibration(ctx, now)
 	values := s.values.values(now)
 	calibrate(values, added, factors)
+	feeds, err := s.store.ListFeeds(ctx)
+	if err != nil {
+		s.log.Error().Err(err).Msg("read brush feeds for making room")
+		return candidate{}, false
+	}
+	prot, ok := s.loadProtection(ctx, now, feeds)
+	if !ok {
+		return candidate{}, false
+	}
 	byInstance := make(map[int][]torrentValue)
 	for _, tv := range values {
-		byInstance[tv.InstanceID] = append(byInstance[tv.InstanceID], tv)
+		if !prot.protects(tv.InstanceID, tv) {
+			byInstance[tv.InstanceID] = append(byInstance[tv.InstanceID], tv)
+		}
 	}
 	var best *roomPlan
 	for _, c := range cands {

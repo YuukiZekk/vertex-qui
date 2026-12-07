@@ -58,7 +58,12 @@
     "uploadLimitValue": "{{value}} MB/s per torrent",
     "downloadLimit": "Per-torrent download limit (MB/s)",
     "downloadLimitHelp": "Set as the download limit of every torrent brush adds, to keep downloads from filling the bandwidth or the disk. Leave empty for none.",
-    "downloadLimitValue": "{{value}} MB/s download per torrent"
+    "downloadLimitValue": "{{value}} MB/s download per torrent",
+    "protect": "Protection time (hours)",
+    "protectPlaceholder": "e.g. 72",
+    "protectHelp": "Torrents brush adds from this site are never deleted by brush during this time, not even by the early check or below the safety floor; after that the normal rules apply. Useful for sites with H&R or other seeding rules. Leave empty or enter 0 for none, up to 336 hours (14 days).",
+    "protectInvalid": "Enter a whole number from 0 to {{max}}.",
+    "protectValue": "protected {{count}} h"
   },
   "feeds": {
     "title": "Feeds",
@@ -259,10 +264,11 @@
     "confirmDelete": "Delete site {{name}}?",
     "empty": "No sites yet.",
     "footnote": "Counts the torrents on every downloader with a safety floor: the ones brush added belong to their feed's site, the others to the site their tracker's domain matches. Today's totals are written once a minute; speed, torrents and size are live.",
-    "dialogDescription": "The site's address, login and upload limit, shared by its feeds.",
+    "dialogDescription": "The site's address, login, limits and deletion protection, shared by its feeds.",
     "sectionSite": "Site",
     "sectionLogin": "Login",
-    "sectionLimits": "Limits"
+    "sectionLimits": "Limits",
+    "sectionDelete": "Deletion"
   },
   "log": {
     "title": "Brush log",

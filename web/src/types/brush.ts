@@ -49,6 +49,8 @@ export interface BrushSite {
   torrentUploadLimit: number
   // Per-torrent download limit in bytes per second, 0 for none.
   torrentDownloadLimit: number
+  // Hours after it is added that a torrent of the site is never deleted, 0 for none.
+  protectHours: number
   // How brush reads the site's torrents, from its address: a site rule, "nexusphp" or "m-team".
   rule: string
   feeds: number
@@ -77,6 +79,7 @@ export interface BrushSiteInput {
   torrentUploadLimit: number
   // Per-torrent download limit in bytes per second, 0 for none.
   torrentDownloadLimit: number
+  protectHours: number
 }
 
 export interface BrushFeed {

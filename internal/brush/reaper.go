@@ -320,9 +320,14 @@ func (s *Service) reap(ctx context.Context) {
 	added, factors := s.loadCalibration(ctx, now)
 	values := s.values.values(now)
 	calibrate(values, added, factors)
+	// Torrents within their site's protection are not candidates at all; when it
+	// cannot be read, none are.
+	prot, protOK := s.loadProtection(ctx, now, feeds)
 	byInstance := make(map[int][]torrentValue)
 	for _, tv := range values {
-		byInstance[tv.InstanceID] = append(byInstance[tv.InstanceID], tv)
+		if protOK && !prot.protects(tv.InstanceID, tv) {
+			byInstance[tv.InstanceID] = append(byInstance[tv.InstanceID], tv)
+		}
 	}
 	s.reaper.mu.Lock()
 	for key, at := range s.reaper.deleted {
