@@ -323,6 +323,7 @@ func (s *Service) reap(ctx context.Context) {
 	// Torrents within their site's protection are not candidates at all; when it
 	// cannot be read, none are.
 	prot, protOK := s.loadProtection(ctx, now, feeds)
+	brushed := brushedInstances(feeds, configs, values)
 	byInstance := make(map[int][]torrentValue)
 	for _, tv := range values {
 		if protOK && !prot.protects(tv.InstanceID, tv) {
@@ -351,6 +352,9 @@ func (s *Service) reap(ctx context.Context) {
 		}
 		if err != nil {
 			s.reaper.streak[id] = 0
+			if !brushed[id] {
+				continue
+			}
 			s.alert(ctx, fmt.Sprintf("instance:%d", id), id, "读不到下载器", fmt.Sprintf("刷流无法读取这台下载器：%s", err))
 			continue
 		}
@@ -373,7 +377,7 @@ func (s *Service) reap(ctx context.Context) {
 
 		var picks []torrentValue
 		st.Mode, st.Shortfall, picks, _ = pickReaps(st.Committed, st.FloorBytes, st.Need, s.reaper.streak[id], st.Replacement.Value, byInstance[id])
-		if enabled && st.Mode == reapEmergency {
+		if enabled && st.Mode == reapEmergency && brushed[id] {
 			s.alert(ctx, fmt.Sprintf("emergency:%d", id), id, "低于安全底线",
 				fmt.Sprintf("下载完成后剩余空间 %d GiB，低于安全底线 %d GiB；已暂停刷流下载并开始删种。", st.Committed>>30, st.FloorBytes>>30))
 			s.pauseDownloads(ctx, id)
@@ -388,6 +392,31 @@ func (s *Service) reap(ctx context.Context) {
 	if err := s.store.PruneReaps(ctx, now); err != nil {
 		s.log.Error().Err(err).Msg("prune brush reaps")
 	}
+}
+
+// brushedInstances are the instances brush uses: those an enabled feed sends to
+// and those holding brush torrents. Alerts about the rest, which other tools fill,
+// would only be noise.
+func brushedInstances(feeds []store.Feed, configs map[int]store.InstanceConfig, values []torrentValue) map[int]bool {
+	out := make(map[int]bool)
+	for _, f := range feeds {
+		if !f.Enabled {
+			continue
+		}
+		ids, all := f.Targets()
+		if all {
+			for id := range configs {
+				out[id] = true
+			}
+		}
+		for _, id := range ids {
+			out[id] = true
+		}
+	}
+	for _, tv := range values {
+		out[tv.InstanceID] = true
+	}
+	return out
 }
 
 // deletePicks reannounces the picks so their trackers count the last upload, waits
