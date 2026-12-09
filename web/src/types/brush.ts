@@ -49,7 +49,7 @@ export interface BrushSite {
   torrentUploadLimit: number
   // Per-torrent download limit in bytes per second, 0 for none.
   torrentDownloadLimit: number
-  // Hours after it is added that a torrent of the site is never deleted, 0 for none.
+  // Hours after it is added that a torrent of the site is never deleted: 0 for none, -1 to never delete it.
   protectHours: number
   // How brush reads the site's torrents, from its address: a site rule, "nexusphp" or "m-team".
   rule: string
@@ -96,6 +96,8 @@ export interface BrushFeed {
   ageFromFirstSeen: boolean
   // qBittorrent category the feed's torrents are added with; empty for none.
   category: string
+  // Where qBittorrent saves the feed's torrents; empty for its default path.
+  savePath: string
   // When not zero, a torrent of this feed that has uploaded less than
   // earlyMinRatio of its size by this age is deleted. Zero turns it off.
   earlyCheckSeconds: number

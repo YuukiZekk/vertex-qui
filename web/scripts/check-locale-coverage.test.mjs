@@ -110,6 +110,12 @@ for (const locale of allLocales) {
     f.write("{", {})
     assert.match(f.run(locale).stdout, /failed to parse JSON, skipping checks/)
 
+    f.write({ path: "D:\\brush" }, { path: "D:\u0008rush" })
+    assert.match(f.run(locale).stdout, /path holds a control character/)
+
+    f.write({ path: "D:\u0008rush" }, { path: "D:\\brush" })
+    assert.match(f.run(locale).stdout, /en\/common.json: path holds a control character/)
+
     f.write({}, {})
     fs.rmSync(path.join(f.enRoot, "common.json"))
     assert.match(f.run(locale).stdout, /English locale file missing/)

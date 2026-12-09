@@ -1,0 +1,1 @@
+ALTER TABLE brush_feeds ADD COLUMN save_path TEXT NOT NULL DEFAULT ''

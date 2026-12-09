@@ -15,8 +15,9 @@ import (
 	"github.com/autobrr/qui/internal/testutil/testdb"
 )
 
-// A torrent within its site's protect hours is not deleted, even below the floor;
-// once older, or from a site without protection, it is.
+// A torrent within its site's protect hours, or from a site that never deletes, is
+// not deleted, even below the floor; once older, or from a site without protection,
+// it is.
 func TestSiteProtectionKeepsYoungTorrents(t *testing.T) {
 	ctx := t.Context()
 	db := testdb.NewMigratedSQLite(t, t.Name())
@@ -26,7 +27,8 @@ func TestSiteProtectionKeepsYoungTorrents(t *testing.T) {
 	young := brushTorrent("young", 0, now.Add(-2*time.Hour))
 	old := brushTorrent("old", 0, now.Add(-4*time.Hour))
 	other := brushTorrent("other", 0, now.Add(-time.Hour))
-	qb := &fakeQB{free: map[int]int64{1: 5 * gib}, listed: map[int][]qbt.Torrent{1: {young, old, other}}}
+	kept := brushTorrent("kept", 0, now.Add(-90*24*time.Hour))
+	qb := &fakeQB{free: map[int]int64{1: 5 * gib}, listed: map[int][]qbt.Torrent{1: {young, old, other, kept}}}
 	svc, err := New(ctx, db, cipher, qb)
 	require.NoError(t, err)
 	svc.now = func() time.Time { return now }
@@ -46,11 +48,13 @@ func TestSiteProtectionKeepsYoungTorrents(t *testing.T) {
 		require.NoError(t, err)
 		return id
 	}
-	hrFeed, freeFeed := feed(hr, "hr"), feed(free, "free")
+	forever, err := svc.store.CreateSite(ctx, store.Site{Name: "forever", BaseURL: "https://forever.example", ProtectHours: neverDelete})
+	require.NoError(t, err)
+	hrFeed, freeFeed, foreverFeed := feed(hr, "hr"), feed(free, "free"), feed(forever, "forever")
 	for i, e := range []struct {
 		hash string
 		feed int64
-	}{{"young", hrFeed}, {"old", hrFeed}, {"other", freeFeed}} {
+	}{{"young", hrFeed}, {"old", hrFeed}, {"other", freeFeed}, {"kept", foreverFeed}} {
 		id, _, err := svc.store.InsertEntry(ctx, store.Entry{FeedID: e.feed, GUID: e.hash, Title: e.hash, Status: store.StatusPending, FirstSeenAt: int64(i)})
 		require.NoError(t, err)
 		require.NoError(t, svc.store.Claim(ctx, id, e.hash, 4<<30, 1))
@@ -70,5 +74,5 @@ func TestSiteProtectionKeepsYoungTorrents(t *testing.T) {
 func TestProtectionWithoutSitesProtectsNothing(t *testing.T) {
 	var p protection
 	require.False(t, p.protects(1, torrentValue{Hash: "a", AgeSeconds: 1}))
-	require.Equal(t, 336, maxProtectHours)
+	require.Equal(t, 2400, maxProtectHours)
 }

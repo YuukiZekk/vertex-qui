@@ -121,3 +121,15 @@ func jsonInt(v int64) string {
 	b, _ := json.Marshal(v)
 	return string(b)
 }
+
+func TestFeedSavePathMustBeAbsolute(t *testing.T) {
+	base := store.Feed{Name: "a", SiteID: 1, URL: "https://pt.example/rss", IntervalSeconds: 60, WindowSeconds: 300, InstanceIDs: []int{1}}
+	for path, ok := range map[string]bool{
+		"": true, "/downloads/brush": true, `D:\brush`: true, "D:/brush": true,
+		"downloads": false, "./x": false, "/a\nb": false,
+	} {
+		f := base
+		f.SavePath = path
+		require.Equal(t, ok, validateFeed(f, true) == "", path)
+	}
+}

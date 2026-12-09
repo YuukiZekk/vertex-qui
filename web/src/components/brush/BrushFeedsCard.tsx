@@ -105,6 +105,7 @@ export function BrushFeedsCard() {
                       feed.activeFrom && t("feeds.hoursValue", { from: feed.activeFrom, to: feed.activeTo }),
                       feed.ageFromFirstSeen && t("feeds.ageFromFirstSeenShort"),
                       feed.category && t("feeds.categoryValue", { category: feed.category }),
+                      feed.savePath && t("feeds.savePathValue", { path: feed.savePath }),
                       feed.earlyCheckSeconds > 0 && t("feeds.earlyValue", {
                         minutes: feed.earlyCheckSeconds / 60,
                         percent: ratioToPercent(feed.earlyMinRatio),
@@ -179,6 +180,7 @@ function FeedDialog({ feed, onClose }: { feed: BrushFeed | null, onClose: () => 
     skipHr: feed?.skipHr ?? false,
     ageFromFirstSeen: feed?.ageFromFirstSeen ?? false,
     category: feed?.category ?? "",
+    savePath: feed?.savePath ?? "",
     early: (feed?.earlyCheckSeconds ?? 0) > 0,
     earlyMinutes: feed?.earlyCheckSeconds ? String(feed.earlyCheckSeconds / 60) : "15",
     earlyPercent: feed?.earlyCheckSeconds ? ratioToPercent(feed.earlyMinRatio) : "2",
@@ -190,6 +192,9 @@ function FeedDialog({ feed, onClose }: { feed: BrushFeed | null, onClose: () => 
   })
   const missingHours = form.limitHours && (!form.activeFrom || !form.activeTo)
   const sameHours = form.limitHours && !missingHours && form.activeFrom === form.activeTo
+  const savePathText = form.savePath.trim()
+  const savePathInvalid = savePathText !== "" && !/^(\/|[A-Za-z]:[\\/])/.test(savePathText)
+  const savePathError = savePathInvalid && !/^[A-Za-z]:?$/.test(savePathText) ? t("feeds.savePathInvalid") : ""
   const hoursError = missingHours ? t("feeds.hoursMissing") : sameHours ? t("feeds.hoursSame") : ""
   const set = <K extends keyof typeof form>(key: K, value: (typeof form)[K]) => setForm((prev) => ({ ...prev, [key]: value }))
   const selectedSite = sites?.find((s) => String(s.id) === form.siteId)
@@ -210,6 +215,7 @@ function FeedDialog({ feed, onClose }: { feed: BrushFeed | null, onClose: () => 
         skipHr: form.skipHr,
         ageFromFirstSeen: form.ageFromFirstSeen,
         category: form.category.trim(),
+        savePath: savePathText,
         earlyCheckSeconds: form.early ? Math.round(Number(form.earlyMinutes) * 60) : 0,
         earlyMinRatio: form.early ? Number(form.earlyPercent) / 100 : 0,
         enabled: form.enabled,
@@ -264,6 +270,20 @@ function FeedDialog({ feed, onClose }: { feed: BrushFeed | null, onClose: () => 
                 value={form.url}
                 placeholder={feed ? t("feeds.urlKeep") : ""}
                 onChange={(e) => set("url", e.target.value)}
+              />
+            </Field>
+            <Field
+              id="feed-save-path"
+              label={t("feeds.savePath")}
+              help={savePathError ? <span className="text-destructive">{savePathError}</span> : t("feeds.savePathHelp")}
+            >
+              <Input
+                id="feed-save-path"
+                autoComplete="off"
+                aria-invalid={Boolean(savePathError)}
+                value={form.savePath}
+                placeholder={t("feeds.savePathPlaceholder")}
+                onChange={(e) => set("savePath", e.target.value)}
               />
             </Field>
           </FormSection>
@@ -387,7 +407,7 @@ function FeedDialog({ feed, onClose }: { feed: BrushFeed | null, onClose: () => 
         </div>
         <DialogFooter className="flex-shrink-0 border-t pt-4">
           <Button variant="outline" onClick={onClose}>{t("actions.cancel")}</Button>
-          <Button disabled={save.isPending || (form.instanceIds.length === 0 && form.groupIds.length === 0) || !selectedSite || Boolean(hoursError)} onClick={() => save.mutate()}>{t("actions.save")}</Button>
+          <Button disabled={save.isPending || (form.instanceIds.length === 0 && form.groupIds.length === 0) || !selectedSite || Boolean(hoursError) || savePathInvalid} onClick={() => save.mutate()}>{t("actions.save")}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

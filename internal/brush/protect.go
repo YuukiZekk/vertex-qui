@@ -5,15 +5,18 @@ package brush
 
 import (
 	"context"
+	"math"
 	"strings"
 	"time"
 
 	"github.com/autobrr/qui/internal/brush/store"
 )
 
-// maxProtectHours keeps a site's protection within feedMemory, the reach of the
-// record of which feed added a torrent, so a protected torrent's site stays known.
-const maxProtectHours = int(feedMemory / time.Hour)
+// maxProtectHours is the longest protection a site can set: 100 days.
+const maxProtectHours = 100 * 24
+
+// neverDelete as a site's protect hours keeps its torrents from deletion for good.
+const neverDelete = -1
 
 // protection says how long after it is added each feed's torrents are kept: the
 // protect hours of the feed's site. Feeds whose site protects nothing are left out.
@@ -31,22 +34,33 @@ func (s *Service) loadProtection(ctx context.Context, now time.Time, feeds []sto
 		s.log.Error().Err(err).Msg("read brush sites' protection")
 		return protection{}, false
 	}
-	hours := make(map[int64]int, len(sites))
+	keep := make(map[int64]int64, len(sites))
 	for _, st := range sites {
-		if st.ProtectHours > 0 {
-			hours[st.ID] = st.ProtectHours
+		switch {
+		case st.ProtectHours == neverDelete:
+			keep[st.ID] = math.MaxInt64
+		case st.ProtectHours > 0:
+			keep[st.ID] = int64(st.ProtectHours) * int64(time.Hour/time.Second)
 		}
 	}
 	p := protection{byFeed: make(map[int64]int64)}
+	var longest int64
 	for _, f := range feeds {
-		if h, ok := hours[f.SiteID]; ok {
-			p.byFeed[f.ID] = int64(h) * int64(time.Hour/time.Second)
+		if k, ok := keep[f.SiteID]; ok {
+			p.byFeed[f.ID] = k
+			longest = max(longest, k)
 		}
 	}
 	if len(p.byFeed) == 0 {
 		return p, true
 	}
-	if p.added, err = s.store.AddedFeeds(ctx, now.Add(-feedMemory)); err != nil {
+	// Brush keeps which feed added a torrent for good, so the lookup reaches as far
+	// back as the longest protection, and to the start for a site that never deletes.
+	since := time.Unix(0, 0)
+	if longest != math.MaxInt64 {
+		since = now.Add(-time.Duration(longest) * time.Second)
+	}
+	if p.added, err = s.store.AddedFeeds(ctx, since); err != nil {
 		s.log.Error().Err(err).Msg("read brush torrents' feeds for protection")
 		return protection{}, false
 	}

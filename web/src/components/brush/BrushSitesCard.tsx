@@ -6,6 +6,7 @@
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { api } from "@/lib/api"
 import { formatBytes } from "@/lib/utils"
@@ -68,6 +69,7 @@ export function BrushSitesCard() {
       </button>
     </TableHead>
   )
+  const protectLabel = (hours: number) => hours === NEVER_DELETE ? t("sites.deleteNeverValue") : hours > 0 ? t("sites.protectValue", { count: hours }) : ""
   const totals = (
     <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
       <span>{t("sitesPage.count", { count: list.length })}</span>
@@ -106,7 +108,7 @@ export function BrushSitesCard() {
                     <span className="flex items-center gap-0.5"><ChevronDown className="h-3 w-3" />{formatBytes(s.todayDownloaded)}</span>
                     <span>{speed(s.uploadSpeed)}</span>
                     <span>{t("sitesPage.torrentsValue", { count: s.torrents })}</span>
-                    {s.protectHours > 0 && <span>{t("sites.protectValue", { count: s.protectHours })}</span>}
+                    {protectLabel(s.protectHours) && <span>{protectLabel(s.protectHours)}</span>}
                   </div>
                 </div>
                 <Button variant="ghost" size="icon" className="size-11" aria-label={t("actions.edit")} onClick={() => setEditing(s)}>
@@ -142,7 +144,7 @@ export function BrushSitesCard() {
                       {s.baseUrl}
                       {s.torrentUploadLimit > 0 && <span className="ml-2">{t("sites.uploadLimitValue", { value: bytesPerSecondToMBs(s.torrentUploadLimit) })}</span>}
                       {s.torrentDownloadLimit > 0 && <span className="ml-2">{t("sites.downloadLimitValue", { value: bytesPerSecondToMBs(s.torrentDownloadLimit) })}</span>}
-                      {s.protectHours > 0 && <span className="ml-2">{t("sites.protectValue", { count: s.protectHours })}</span>}
+                      {protectLabel(s.protectHours) && <span className="ml-2">{protectLabel(s.protectHours)}</span>}
                     </div>
                   </TableCell>
                   <TableCell>
@@ -185,9 +187,16 @@ export function BrushSitesCard() {
   )
 }
 
-// The server keeps a site's protection within the 14 days it remembers which feed
-// added a torrent.
-const MAX_PROTECT_HOURS = 336
+// The longest protection the server takes, 100 days; -1 means never delete.
+const MAX_PROTECT_HOURS = 2400
+const NEVER_DELETE = -1
+
+type DeleteMode = "normal" | "protect" | "never"
+
+function deleteModeOf(protectHours: number): DeleteMode {
+  if (protectHours === NEVER_DELETE) return "never"
+  return protectHours > 0 ? "protect" : "normal"
+}
 
 function SiteDialog({ site, onClose }: { site: BrushSite | null, onClose: () => void }) {
   const { t } = useTranslation("brush")
@@ -198,12 +207,14 @@ function SiteDialog({ site, onClose }: { site: BrushSite | null, onClose: () => 
     cookie: "",
     uploadLimitMBs: site?.torrentUploadLimit ? bytesPerSecondToMBs(site.torrentUploadLimit) : "",
     downloadLimitMBs: site?.torrentDownloadLimit ? bytesPerSecondToMBs(site.torrentDownloadLimit) : "",
-    protectHours: site?.protectHours ? String(site.protectHours) : "",
+    deleteMode: deleteModeOf(site?.protectHours ?? 0),
+    protectHours: site?.protectHours && site.protectHours > 0 ? String(site.protectHours) : "",
   })
   const protectText = form.protectHours.trim()
-  const protectHours = protectText === "" ? 0 : Number(protectText)
-  const protectValid = protectText === "" || (/^\d+$/.test(protectText) && protectHours <= MAX_PROTECT_HOURS)
-  const protectError = protectValid ? "" : t("sites.protectInvalid", { max: MAX_PROTECT_HOURS })
+  const protectValid = /^\d+$/.test(protectText) && Number(protectText) >= 1 && Number(protectText) <= MAX_PROTECT_HOURS
+  const protectMissing = form.deleteMode === "protect" && !protectValid
+  const protectError = protectMissing && protectText !== "" ? t("sites.protectInvalid", { max: MAX_PROTECT_HOURS }) : ""
+  const protectHours = form.deleteMode === "never" ? NEVER_DELETE : form.deleteMode === "protect" && protectValid ? Number(protectText) : 0
   const set = <K extends keyof typeof form>(key: K, value: (typeof form)[K]) => setForm((prev) => ({ ...prev, [key]: value }))
   const save = useMutation({
     mutationFn: () => api.saveBrushSite(site?.id ?? null, {
@@ -288,32 +299,43 @@ function SiteDialog({ site, onClose }: { site: BrushSite | null, onClose: () => 
           </FormSection>
 
           <FormSection title={t("sitesPage.sectionDelete")}>
-            <Field
-              id="site-protect"
-              label={t("sites.protect")}
-              help={(
-                <>
-                  {protectError && <span className="block text-destructive">{protectError}</span>}
-                  <span>{t("sites.protectHelp")}</span>
-                </>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field id="site-delete-mode" label={t("sites.deleteMode")}>
+                <Select value={form.deleteMode} onValueChange={(value) => set("deleteMode", value === "protect" || value === "never" ? value : "normal")}>
+                  <SelectTrigger id="site-delete-mode" className="w-full"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="normal">{t("sites.deleteNormal")}</SelectItem>
+                    <SelectItem value="protect">{t("sites.deleteProtect")}</SelectItem>
+                    <SelectItem value="never">{t("sites.deleteNever")}</SelectItem>
+                  </SelectContent>
+                </Select>
+              </Field>
+              {form.deleteMode === "protect" && (
+                <Field
+                  id="site-protect"
+                  label={t("sites.protect")}
+                  help={protectError ? <span className="text-destructive">{protectError}</span> : undefined}
+                >
+                  <Input
+                    id="site-protect"
+                    type="text"
+                    inputMode="numeric"
+                    aria-invalid={Boolean(protectError)}
+                    value={form.protectHours}
+                    placeholder={t("sites.protectPlaceholder")}
+                    onChange={(e) => set("protectHours", e.target.value)}
+                  />
+                </Field>
               )}
-            >
-              <Input
-                id="site-protect"
-                type="text"
-                inputMode="numeric"
-                aria-invalid={Boolean(protectError)}
-                className="sm:max-w-[calc(50%-0.5rem)]"
-                value={form.protectHours}
-                placeholder={t("sites.protectPlaceholder")}
-                onChange={(e) => set("protectHours", e.target.value)}
-              />
-            </Field>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              {t(form.deleteMode === "never" ? "sites.deleteNeverHelp" : form.deleteMode === "protect" ? "sites.protectHelp" : "sites.deleteNormalHelp")}
+            </p>
           </FormSection>
         </div>
         <DialogFooter className="flex-shrink-0 border-t pt-4">
           <Button variant="outline" onClick={onClose}>{t("actions.cancel")}</Button>
-          <Button disabled={save.isPending || !form.name.trim() || !form.baseUrl.trim() || Boolean(protectError)} onClick={() => save.mutate()}>
+          <Button disabled={save.isPending || !form.name.trim() || !form.baseUrl.trim() || protectMissing} onClick={() => save.mutate()}>
             {t("actions.save")}
           </Button>
         </DialogFooter>

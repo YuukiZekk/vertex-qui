@@ -236,14 +236,29 @@ function checkEncoding(filePath) {
     errors.push(`${path.basename(filePath)}: UTF-8 BOM detected, remove it`)
   }
 
+  let data
   try {
-    JSON.parse(buffer.toString("utf8"))
+    data = JSON.parse(buffer.toString("utf8"))
   } catch {
     errors.push(`${path.basename(filePath)}: invalid JSON or encoding`)
+    return errors
   }
 
+  errors.push(...controlCharacters(filePath, flattenKeys(data)))
   return errors
 }
+
+function controlCharacters(filePath, flat) {
+  const errors = []
+  for (const [key, value] of flat) {
+    if (typeof value === "string" && CONTROL_CHARACTER.test(value)) {
+      errors.push(`${path.basename(path.dirname(filePath))}/${path.basename(filePath)}: ${key} holds a control character; write a literal backslash as \\\\ in JSON (\\b is a backspace)`)
+    }
+  }
+  return errors
+}
+
+const CONTROL_CHARACTER = /[\u0000-\u0008\u000b\u000c\u000e-\u001f]/
 
 function classifyUntranslated(key, value) {
   if (/[/\\]/.test(value) && (/^[/\\]|^\w:[/\\]/.test(value) || /placeholder/i.test(key))) return "path"
@@ -363,7 +378,7 @@ function loadEnglish(ns) {
   } else {
     try {
       const flat = flattenKeys(JSON.parse(fs.readFileSync(enPath, "utf8")))
-      english = { flat, pluralBases: englishPluralBases(flat) }
+      english = { flat, pluralBases: englishPluralBases(flat), controls: controlCharacters(enPath, flat) }
     } catch {
       english = { unparsable: true }
     }
@@ -469,7 +484,7 @@ function checkLocale(locale) {
       continue
     }
 
-    errors.encoding.push(...checkEncoding(localePath))
+    errors.encoding.push(...checkEncoding(localePath), ...(english.controls ?? []))
 
     let localeData
     try {

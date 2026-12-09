@@ -33,6 +33,9 @@ type Feed struct {
 	// Category is the qBittorrent category the feed's torrents are added with, empty
 	// for none. qBittorrent creates it when it does not exist yet.
 	Category string `json:"category"`
+	// SavePath is where qBittorrent saves the feed's torrents, empty for its own
+	// default.
+	SavePath string `json:"savePath"`
 	// EarlyCheckSeconds, when not zero, deletes a torrent of this feed that has
 	// uploaded less than EarlyMinRatio of its size once it is this old, so a torrent
 	// nobody wants stops taking download and space early. Zero turns it off.
@@ -60,7 +63,7 @@ type Feed struct {
 
 const feedColumns = `id, site_id, name, url_encrypted, interval_seconds, min_size_bytes, max_size_bytes,
 	free_only, skip_hr, window_seconds, instance_id, instance_ids, enabled, etag, last_modified, last_fetch_at, last_error,
-	age_from_first_seen, category, group_ids, early_check_seconds, early_min_ratio, active_hours`
+	age_from_first_seen, category, group_ids, early_check_seconds, early_min_ratio, active_hours, save_path`
 
 // formatInstanceIDs stores a feed's instances as a comma-separated list.
 func formatInstanceIDs(ids []int) string {
@@ -107,7 +110,7 @@ func (s *Store) ListFeeds(ctx context.Context) ([]Feed, error) {
 		if err := rows.Scan(&f.ID, &f.SiteID, &f.Name, &sealed, &f.IntervalSeconds, &f.MinSizeBytes, &f.MaxSizeBytes,
 			&freeOnly, &skipHR, &f.WindowSeconds, &legacyInstance, &instanceIDs, &enabled, &f.ETag, &f.LastModified,
 			&f.LastFetchAt, &f.LastError, &ageFromFirstSeen, &f.Category, &groupIDs,
-			&f.EarlyCheckSeconds, &f.EarlyMinRatio, &hours); err != nil {
+			&f.EarlyCheckSeconds, &f.EarlyMinRatio, &hours, &f.SavePath); err != nil {
 			return nil, fmt.Errorf("scan brush feed: %w", err)
 		}
 		f.FreeOnly, f.SkipHR, f.Enabled = freeOnly == 1, skipHR == 1, enabled == 1
@@ -207,11 +210,11 @@ func (s *Store) CreateFeed(ctx context.Context, f Feed) (int64, error) {
 	var id int64
 	err = s.db.QueryRowContext(ctx, `INSERT INTO brush_feeds (site_id, name, url_encrypted, interval_seconds, min_size_bytes,
 		max_size_bytes, free_only, skip_hr, window_seconds, instance_id, instance_ids, enabled, age_from_first_seen, category, group_ids,
-		early_check_seconds, early_min_ratio, active_hours, created_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+		early_check_seconds, early_min_ratio, active_hours, save_path, created_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
 		f.SiteID, f.Name, sealed, f.IntervalSeconds, f.MinSizeBytes, f.MaxSizeBytes, boolInt(f.FreeOnly), boolInt(f.SkipHR),
 		f.WindowSeconds, formatInstanceIDs(f.InstanceIDs), boolInt(f.Enabled), boolInt(f.AgeFromFirstSeen), f.Category, formatGroupIDs(f.GroupIDs),
-		f.EarlyCheckSeconds, f.EarlyMinRatio, f.activeHours(), time.Now().Unix()).Scan(&id)
+		f.EarlyCheckSeconds, f.EarlyMinRatio, f.activeHours(), f.SavePath, time.Now().Unix()).Scan(&id)
 	if err != nil {
 		return 0, fmt.Errorf("create brush feed: %w", err)
 	}
@@ -223,10 +226,10 @@ func (s *Store) CreateFeed(ctx context.Context, f Feed) (int64, error) {
 func (s *Store) UpdateFeed(ctx context.Context, f Feed) error {
 	set := `site_id = ?, name = ?, interval_seconds = ?, min_size_bytes = ?, max_size_bytes = ?, free_only = ?,
 		skip_hr = ?, window_seconds = ?, instance_id = 0, instance_ids = ?, enabled = ?, age_from_first_seen = ?, category = ?, group_ids = ?,
-		early_check_seconds = ?, early_min_ratio = ?, active_hours = ?`
+		early_check_seconds = ?, early_min_ratio = ?, active_hours = ?, save_path = ?`
 	args := []any{f.SiteID, f.Name, f.IntervalSeconds, f.MinSizeBytes, f.MaxSizeBytes, boolInt(f.FreeOnly),
 		boolInt(f.SkipHR), f.WindowSeconds, formatInstanceIDs(f.InstanceIDs), boolInt(f.Enabled), boolInt(f.AgeFromFirstSeen), f.Category,
-		formatGroupIDs(f.GroupIDs), f.EarlyCheckSeconds, f.EarlyMinRatio, f.activeHours()}
+		formatGroupIDs(f.GroupIDs), f.EarlyCheckSeconds, f.EarlyMinRatio, f.activeHours(), f.SavePath}
 	if f.URL != "" {
 		sealed, err := s.seal(f.URL, aadFeedURL)
 		if err != nil {

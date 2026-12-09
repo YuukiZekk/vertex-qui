@@ -104,10 +104,12 @@ func (a *Adapter) HasTorrent(ctx context.Context, instanceID int, infoHash strin
 // AddTorrent adds a started torrent with the given tag. Both pause flags are sent
 // because qBittorrent renamed "paused" to "stopped" in WebAPI 2.11 and ignores the
 // one it does not know, so the instance's "add stopped" default never applies.
-// category is the qBittorrent category, empty for none. upLimit is the torrent's
+// category is the qBittorrent category, empty for none. savePath, when set, is
+// where the torrent is saved, with automatic management off so neither the
+// category nor the default path overrides it. upLimit is the torrent's
 // upload limit and dlLimit its download limit, in bytes per second; zero leaves
 // them unlimited.
-func (a *Adapter) AddTorrent(ctx context.Context, instanceID int, file []byte, tag, category string, upLimit, dlLimit int64) error {
+func (a *Adapter) AddTorrent(ctx context.Context, instanceID int, file []byte, tag, category, savePath string, upLimit, dlLimit int64) error {
 	options := map[string]string{
 		"tags":    tag,
 		"paused":  "false",
@@ -115,6 +117,10 @@ func (a *Adapter) AddTorrent(ctx context.Context, instanceID int, file []byte, t
 	}
 	if category != "" {
 		options["category"] = category
+	}
+	if savePath != "" {
+		options["savepath"] = savePath
+		options["autoTMM"] = "false"
 	}
 	if upLimit > 0 {
 		options["upLimit"] = strconv.FormatInt(upLimit, 10)

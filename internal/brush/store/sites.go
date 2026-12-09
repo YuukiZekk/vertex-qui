@@ -21,7 +21,7 @@ type Site struct {
 	// site's torrents, in bytes per second; zero for none.
 	TorrentDownloadLimit int64 `json:"torrentDownloadLimit"`
 	// ProtectHours is how many hours after it is added a site's torrent is never
-	// deleted by brush; zero for none.
+	// deleted by brush; zero for none, -1 to never delete it.
 	ProtectHours int `json:"protectHours"`
 }
 

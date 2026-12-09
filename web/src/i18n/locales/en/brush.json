@@ -61,9 +61,16 @@
     "downloadLimitValue": "{{value}} MB/s download per torrent",
     "protect": "Protection time (hours)",
     "protectPlaceholder": "e.g. 72",
-    "protectHelp": "Torrents brush adds from this site are never deleted by brush during this time, not even by the early check or below the safety floor; after that the normal rules apply. Useful for sites with H&R or other seeding rules. Leave empty or enter 0 for none, up to 336 hours (14 days).",
-    "protectInvalid": "Enter a whole number from 0 to {{max}}.",
-    "protectValue": "protected {{count}} h"
+    "protectHelp": "Only affects torrents brush adds from this site: they are kept during this time, even by the early check or below the safety floor, and follow the normal rules afterward. Useful for sites with H&R rules. Up to 2400 hours (100 days).",
+    "protectInvalid": "Enter a whole number from 1 to {{max}}.",
+    "protectValue": "protected {{count}} h",
+    "deleteMode": "Deletion mode",
+    "deleteNormal": "Delete normally",
+    "deleteProtect": "Protect for a set time",
+    "deleteNever": "Never delete",
+    "deleteNormalHelp": "Only affects torrents brush adds from this site; they follow the normal deletion rules.",
+    "deleteNeverHelp": "Only affects torrents brush adds from this site: brush never deletes them, even by the early check or below the safety floor, so you remove them yourself. They keep using disk space, and when a downloader runs low only other sites' torrents are deleted.",
+    "deleteNeverValue": "never deleted"
   },
   "feeds": {
     "title": "Feeds",
@@ -131,7 +138,12 @@
     "hoursValue": "hours {{from}}–{{to}}",
     "outsideHours": "paused outside its hours",
     "hoursSame": "The start and the end must differ; to run all day, turn the switch above off.",
-    "hoursMissing": "Enter the start and end times."
+    "hoursMissing": "Enter the start and end times.",
+    "savePath": "Save path",
+    "savePathPlaceholder": "Leave empty for qBittorrent's default",
+    "savePathHelp": "A full path on the downloader, like /downloads/brush. When set, torrents are saved here whatever their category's path; missing folders are created, and every downloader picked uses this path. Leave empty for qBittorrent's default.",
+    "savePathInvalid": "Enter a full path, such as /downloads/brush or D:\\brush.",
+    "savePathValue": "saved to {{path}}"
   },
   "test": {
     "title": "Test {{name}}",
@@ -264,7 +276,7 @@
     "confirmDelete": "Delete site {{name}}?",
     "empty": "No sites yet.",
     "footnote": "Counts the torrents on every downloader with a safety floor: the ones brush added belong to their feed's site, the others to the site their tracker's domain matches. Today's totals are written once a minute; speed, torrents and size are live.",
-    "dialogDescription": "The site's address, login, limits and deletion protection, shared by its feeds.",
+    "dialogDescription": "The site's address, login, limits and deletion settings, shared by its feeds.",
     "sectionSite": "Site",
     "sectionLogin": "Login",
     "sectionLimits": "Limits",

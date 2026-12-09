@@ -235,8 +235,8 @@ func (s *Service) handleSaveSite(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, errors.New("torrentUploadLimit and torrentDownloadLimit must not be negative"))
 		return
 	}
-	if st.ProtectHours < 0 || st.ProtectHours > maxProtectHours {
-		writeError(w, http.StatusBadRequest, errors.New("protectHours must be between 0 and " + strconv.Itoa(maxProtectHours)))
+	if st.ProtectHours != neverDelete && (st.ProtectHours < 0 || st.ProtectHours > maxProtectHours) {
+		writeError(w, http.StatusBadRequest, errors.New("protectHours must be -1 to never delete, or between 0 and "+strconv.Itoa(maxProtectHours)))
 		return
 	}
 	s.saveAndRespond(w, r, func(id int64, create bool) (int64, error) {
@@ -277,6 +277,7 @@ type feedBody struct {
 	WindowSeconds    int    `json:"windowSeconds"`
 	AgeFromFirstSeen bool   `json:"ageFromFirstSeen"`
 	Category         string `json:"category"`
+	SavePath         string `json:"savePath"`
 	// EarlyCheckSeconds zero turns the early check off.
 	EarlyCheckSeconds int     `json:"earlyCheckSeconds"`
 	EarlyMinRatio     float64 `json:"earlyMinRatio"`
@@ -317,6 +318,7 @@ func (s *Service) handleSaveFeed(w http.ResponseWriter, r *http.Request) {
 		SiteID: body.SiteID, Name: strings.TrimSpace(body.Name), URL: strings.TrimSpace(body.URL),
 		IntervalSeconds: body.IntervalSeconds, MinSizeBytes: body.MinSizeBytes, MaxSizeBytes: body.MaxSizeBytes,
 		FreeOnly: body.FreeOnly, SkipHR: body.SkipHR, WindowSeconds: body.WindowSeconds, AgeFromFirstSeen: body.AgeFromFirstSeen, Category: strings.TrimSpace(body.Category),
+		SavePath: strings.TrimSpace(body.SavePath),
 		InstanceIDs: normalizeIDs(body.InstanceIDs), GroupIDs: normalizeIDs(body.GroupIDs), Enabled: body.Enabled,
 		EarlyCheckSeconds: body.EarlyCheckSeconds, EarlyMinRatio: body.EarlyMinRatio,
 		ActiveFrom: body.ActiveFrom, ActiveTo: body.ActiveTo,
@@ -360,6 +362,9 @@ func normalizeIDs[T int | int64](ids []T) []T {
 	return slices.Compact(out)
 }
 
+// absolutePath is an absolute path on Linux or Windows, on one line.
+var absolutePath = regexp.MustCompile(`^(/|[A-Za-z]:[\\/])[^\r\n]*$`)
+
 func validateFeed(f store.Feed, create bool) string {
 	switch {
 	case f.Name == "" || f.SiteID == 0:
@@ -370,6 +375,8 @@ func validateFeed(f store.Feed, create bool) string {
 		return "instance and group ids must be positive"
 	case create && !isHTTPURL(f.URL), !create && f.URL != "" && !isHTTPURL(f.URL):
 		return "url must be an http(s) URL"
+	case f.SavePath != "" && !absolutePath.MatchString(f.SavePath):
+		return "savePath must be an absolute path, like /downloads/brush"
 	case f.IntervalSeconds < minInterval:
 		return "intervalSeconds must be at least 10"
 	case f.WindowSeconds <= 0:

@@ -61,9 +61,16 @@
     "downloadLimitValue": "单种下载限速 {{value}} MB/s",
     "protect": "保护时间（小时）",
     "protectPlaceholder": "例如 72",
-    "protectHelp": "刷流从这个站添加的种子，加入后在这段时间内任何情况都不会被刷流删除（包括早期淘汰和低于安全底线），超过后按正常规则删种；适合有 H&R 等保种要求的站。留空或填 0 表示不保护，最多 336 小时（14 天）。",
-    "protectInvalid": "请填写 0 到 {{max}} 之间的整数",
-    "protectValue": "保护 {{count}} 小时"
+    "protectHelp": "只管刷流从这个站添加的种子：保护期内任何情况都不删（含早期淘汰和低于安全底线），到期后按正常规则删种；适合有 H&R 要求的站，最多 2400 小时（100 天）。",
+    "protectInvalid": "请填写 1 到 {{max}} 之间的整数",
+    "protectValue": "保护 {{count}} 小时",
+    "deleteMode": "删种方式",
+    "deleteNormal": "正常删种",
+    "deleteProtect": "自定义保护时间",
+    "deleteNever": "不删种",
+    "deleteNormalHelp": "只管刷流从这个站添加的种子，按刷流的正常规则删种。",
+    "deleteNeverHelp": "只管刷流从这个站添加的种子：任何情况都不会被刷流删除（含早期淘汰和低于安全底线），需要你自己删。种子会一直占空间，空间不够时只会删其他站的种子。",
+    "deleteNeverValue": "不删种"
   },
   "feeds": {
     "title": "订阅",
@@ -131,7 +138,12 @@
     "hoursValue": "时段 {{from}}–{{to}}",
     "outsideHours": "时段外暂停",
     "hoursSame": "开始和结束时间不能相同；要全天运行，关闭上面的开关。",
-    "hoursMissing": "请填写开始和结束时间。"
+    "hoursMissing": "请填写开始和结束时间。",
+    "savePath": "保存路径",
+    "savePathPlaceholder": "留空使用 qBittorrent 默认路径",
+    "savePathHelp": "填下载器上的完整路径，例如 /downloads/brush。填写后固定存到这里，不受分类的保存路径影响；目录不存在会自动创建，勾选的下载器共用这个路径。留空则用 qBittorrent 的默认设置。",
+    "savePathInvalid": "请填写完整路径，例如 /downloads/brush 或 D:\\brush",
+    "savePathValue": "保存到 {{path}}"
   },
   "test": {
     "title": "测试 {{name}}",
@@ -264,7 +276,7 @@
     "confirmDelete": "删除站点 {{name}}？",
     "empty": "还没有站点。",
     "footnote": "统计所有设置了安全底线的下载器里的种子：刷流添加的按订阅归到站点，其他种子按 tracker 域名归到站点。今日流量每分钟写入一次，速度、种子数和体积是实时的。",
-    "dialogDescription": "站点地址、登录凭据、限速和删种保护，同一站点的订阅共用。",
+    "dialogDescription": "站点地址、登录凭据、限速和删种设置，同一站点的订阅共用。",
     "sectionSite": "站点",
     "sectionLogin": "登录",
     "sectionLimits": "限速",
