@@ -63,6 +63,9 @@ type Checker struct {
 	Owner     string
 	Repo      string
 	UserAgent string
+	// APIBase serves the releases; TagPrefix comes before the "v" of their tags.
+	APIBase   string
+	TagPrefix string
 
 	httpClient *http.Client
 }
@@ -72,6 +75,7 @@ func NewChecker(owner, repo, userAgent string) *Checker {
 		Owner:     owner,
 		Repo:      repo,
 		UserAgent: userAgent,
+		APIBase:   "https://api.autobrr.com",
 		httpClient: &http.Client{
 			Timeout: 30 * time.Second,
 		},
@@ -79,7 +83,7 @@ func NewChecker(owner, repo, userAgent string) *Checker {
 }
 
 func (c *Checker) get(ctx context.Context) (*Release, error) {
-	url := fmt.Sprintf("https://api.autobrr.com/repos/%s/%s/releases/latest", c.Owner, c.Repo)
+	url := fmt.Sprintf("%s/repos/%s/%s/releases/latest", c.APIBase, c.Owner, c.Repo)
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
@@ -139,7 +143,7 @@ func (c *Checker) compareVersions(version string, release *Release) (bool, strin
 		return false, "", fmt.Errorf("error parsing current version: %w", err)
 	}
 
-	releaseVersion, err := goversion.NewVersion(release.TagName)
+	releaseVersion, err := goversion.NewVersion(strings.TrimPrefix(release.TagName, c.TagPrefix))
 	if err != nil {
 		return false, "", fmt.Errorf("error parsing release version: %w", err)
 	}

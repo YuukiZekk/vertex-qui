@@ -423,11 +423,7 @@ func RunUpdateCommand() *cobra.Command {
 		Long:                  `Update qui to the latest version.`,
 		DisableFlagsInUseLine: true,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			updater := update.NewUpdater(update.Config{
-				Repository: "autobrr/qui",
-				Version:    buildinfo.Version,
-			})
-			return updater.Run(cmd.Context())
+			return update.ErrVertexSelfUpdate
 		},
 	}
 
@@ -969,7 +965,7 @@ func (app *Application) runServer() {
 	sessionManager.Cookie.Path = cfg.Config.BaseURL
 	sessionManager.Cookie.Persist = false
 
-	updateInputs := update.Measure(log.Logger, cfg.Config.DisableSelfUpdate, buildinfo.Version)
+	updateInputs := update.Measure(log.Logger, true, buildinfo.Version)
 	restarter := update.NewRestarter(updateInputs.BinaryPath)
 	updateAvailability := update.Decide(updateInputs)
 	var shrinkRestarter dbshrink.Restarter
